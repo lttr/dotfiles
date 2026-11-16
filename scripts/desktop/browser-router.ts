@@ -8,6 +8,7 @@
  *   browser-router --install       register as the system http/https handler
  *   browser-router --uninstall     restore the previous handlers
  *   browser-router --status        show the current handler per mime type
+ *   browser-router --log           follow the log (~/.local/state/browser-router/router.log)
  */
 
 type Browser = {
@@ -19,6 +20,57 @@ type Browser = {
 
 const HOME = Deno.env.get("HOME")!;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * GUI apps (e.g. Claude Desktop) launch us with a minimal PATH that lacks the
+ * user bin dirs, so helpers like cosmic-ext-window-helper and edgeopen would
+ * not be found. Prepend them.
+ */
+const USER_PATHS = [`${HOME}/bin`, `${HOME}/.local/bin`, `${HOME}/.deno/bin`];
+Deno.env.set(
+  "PATH",
+  [...USER_PATHS, ...(Deno.env.get("PATH") ?? "/usr/local/bin:/usr/bin:/bin").split(":")]
+    .filter((p, i, all) => p && all.indexOf(p) === i)
+    .join(":"),
+);
+
+const STATE_DIR = `${HOME}/.local/state/browser-router`;
+const LOG_PATH = `${STATE_DIR}/router.log`;
+const LOG_MAX_BYTES = 1_000_000;
+const T0 = performance.now();
+
+/** Append a timestamped line to the log. Never throws: logging must not block opening a URL. */
+function log(msg: string) {
+  try {
+    const ms = Math.round(performance.now() - T0);
+    Deno.mkdirSync(STATE_DIR, { recursive: true });
+    Deno.writeTextFileSync(
+      LOG_PATH,
+      `${new Date().toISOString()} [${Deno.pid}] +${ms}ms ${msg}\n`,
+      { append: true },
+    );
+  } catch {
+    // ignore
+  }
+}
+
+/** Keep one previous log around once the current one grows past LOG_MAX_BYTES. */
+function rotateLog() {
+  try {
+    if (Deno.statSync(LOG_PATH).size > LOG_MAX_BYTES) Deno.renameSync(LOG_PATH, `${LOG_PATH}.1`);
+  } catch {
+    // no log yet
+  }
+}
+
+/** Command line of a process, for logging who called us. */
+function cmdline(pid: number): string {
+  try {
+    return Deno.readTextFileSync(`/proc/${pid}/cmdline`).replaceAll("\0", " ").trim().slice(0, 200);
+  } catch {
+    return "?";
+  }
+}
 
 type Toplevel = {
   app_id: string;
@@ -51,7 +103,10 @@ async function isFocused(appId: string): Promise<boolean> {
  */
 async function raise(appId: string) {
   for (let i = 0; i < 8; i++) {
-    if (await isFocused(appId)) return;
+    if (await isFocused(appId)) {
+      log(`raise ${appId}: focused after ${i} activate attempt(s)`);
+      return;
+    }
     await new Deno.Command("cosmic-ext-window-helper", {
       args: ["activate", `app_id = '${appId}'`],
       stdout: "null",
@@ -59,6 +114,17 @@ async function raise(appId: string) {
     }).output().catch(() => undefined);
     await sleep(300);
   }
+  log(`raise ${appId}: gave up, window never got focus`);
+}
+
+/** Wait for the hand-off process to exit, capped at `capMs`, and log how it ended. */
+async function waitHandoff(name: string, child: Deno.ChildProcess, capMs: number) {
+  log(`${name}: hand-off spawned (pid ${child.pid})`);
+  const result = await Promise.race([
+    child.status.then((s) => `exited code=${s.code}${s.signal ? ` signal=${s.signal}` : ""}`),
+    sleep(capMs).then(() => `still running after ${capMs}ms cap (cold start?)`),
+  ]);
+  log(`${name}: hand-off ${result}`);
 }
 
 const FIREFOX: Browser = {
@@ -74,7 +140,7 @@ const FIREFOX: Browser = {
       stderr: "null",
     }).spawn();
     handoff.unref();
-    await Promise.race([handoff.status, sleep(3000)]);
+    await waitHandoff("Firefox", handoff, 3000);
   },
 };
 
@@ -93,9 +159,11 @@ const EDGE: Browser = {
   open: async (urls) => {
     // Starts Edge on the automation profile, or returns straight away when a
     // debuggable instance is already up.
-    await new Deno.Command(EDGE_OPEN, { stdout: "null", stderr: "null" })
+    log(`Edge: running ${EDGE_OPEN}`);
+    const opened = await new Deno.Command(EDGE_OPEN, { stdout: "null", stderr: "null" })
       .output()
-      .catch(() => undefined);
+      .catch((e) => e as Error);
+    log(`Edge: edgeopen ${opened instanceof Error ? `failed: ${opened.message}` : `exited code=${opened.code}`}`);
     // Same --user-data-dir, so Edge's singleton lock hands the URLs to that
     // instance instead of starting another one. This process exits once the
     // hand-off is done; wait for it (capped, in case it ends up being the
@@ -115,7 +183,7 @@ const EDGE: Browser = {
       stderr: "null",
     }).spawn();
     handoff.unref();
-    await Promise.race([handoff.status, sleep(5000)]);
+    await waitHandoff("Edge", handoff, 5000);
   },
 };
 
@@ -182,8 +250,13 @@ async function open(urls: string[]) {
     byBrowser.set(b, [...(byBrowser.get(b) ?? []), url]);
   }
   await Promise.all([...byBrowser].map(async ([browser, group]) => {
-    await browser.open(group);
-    await raise(browser.appId);
+    log(`${browser.name} <- ${group.join(" ")}`);
+    try {
+      await browser.open(group);
+      await raise(browser.appId);
+    } catch (e) {
+      log(`${browser.name}: ERROR ${e instanceof Error ? e.stack ?? e.message : e}`);
+    }
   }));
 }
 
@@ -239,6 +312,22 @@ function setDefaults(path: string, entries: Record<string, string>): Record<stri
   return previous;
 }
 
+/** A deno path that survives upgrades (Deno.execPath() resolves to a versioned Cellar dir). */
+function denoPath(): string {
+  for (const p of ["/home/linuxbrew/.linuxbrew/bin/deno", `${HOME}/.deno/bin/deno`]) {
+    try {
+      if (Deno.statSync(p).isFile) return p;
+    } catch {
+      // try next
+    }
+  }
+  return Deno.execPath();
+}
+
+/**
+ * The desktop entry calls deno by absolute path: the script's
+ * `#!/usr/bin/env deno` shebang fails under the minimal PATH GUI apps pass on.
+ */
 async function install() {
   Deno.writeTextFileSync(
     DESKTOP_PATH,
@@ -247,7 +336,7 @@ Type=Application
 Name=Browser Router
 GenericName=Web Browser
 Comment=Opens URLs in a browser chosen by URL pattern
-Exec=${HOME}/bin/browser-router %u
+Exec=${denoPath()} run --allow-run --allow-read --allow-write --allow-env ${HOME}/bin/browser-router %u
 Terminal=false
 NoDisplay=true
 MimeType=${MIME_TYPES.join(";")};
@@ -261,8 +350,17 @@ Categories=Network;WebBrowser;
     backup[path] = setDefaults(path, entries);
     console.log(`Patched ${path}`);
   }
-  Deno.mkdirSync(BACKUP_PATH.replace(/\/[^/]+$/, ""), { recursive: true });
-  Deno.writeTextFileSync(BACKUP_PATH, JSON.stringify(backup, null, 2));
+  // Re-installing must not overwrite the real previous defaults with our own entries.
+  let hasBackup = false;
+  try {
+    hasBackup = Deno.statSync(BACKUP_PATH).isFile;
+  } catch {
+    // first install
+  }
+  if (!hasBackup) {
+    Deno.mkdirSync(BACKUP_PATH.replace(/\/[^/]+$/, ""), { recursive: true });
+    Deno.writeTextFileSync(BACKUP_PATH, JSON.stringify(backup, null, 2));
+  }
 
   await new Deno.Command("update-desktop-database", { args: [APPS_DIR] }).output();
   console.log(`Installed ${DESKTOP_PATH}; previous defaults saved to ${BACKUP_PATH}`);
@@ -312,9 +410,15 @@ switch (args[0]) {
   case "--status":
     await status();
     break;
+  case "--log":
+    await new Deno.Command("tail", { args: ["-n", "50", "-F", LOG_PATH] }).spawn().status;
+    break;
   case "--test":
     for (const url of args.slice(1)) console.log(`${url} -> ${pick(url).name}`);
     break;
   default:
+    rotateLog();
+    log(`start args=${JSON.stringify(args)} parent=${Deno.ppid} (${cmdline(Deno.ppid)})`);
     await open(args);
+    log("done");
 }
