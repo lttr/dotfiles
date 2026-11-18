@@ -24,6 +24,10 @@ Scripts: Deno + dax is the default for standalone scripts. Inside a Node.js proj
 - When work is complete and no follow-up work or questions remain, proactively ask: "Run /commit <suggested-message>?"
 - If I say "ship it" after a piece of work, verify the work is really done. Then deliver it through the project's usual process (commit, feature branch, push, PR, release, deploy, ...) without asking.
 
+## Ticket and PR Numbers
+
+Whenever you encounter a ticket or PR number, always print it with a short description, or the original title if it is good. In a long context I can't recognize bare numbers.
+
 ## Notes
 
 - I have my personal and work related notes located in `~/notes`. Search for files there whenever I need my notes.
