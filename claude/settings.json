@@ -3,12 +3,12 @@
     "type": "command",
     "command": "~/dotfiles/claude/scripts/file-suggestion.sh"
   },
-  "model": "claude-opus-5-5",
   "cleanupPeriodDays": 180,
   "syncClaudeAiSkills": false,
   "syncClaudeAiPlugins": false,
   "env": {
-    "CLAUDE_CODE_SUBAGENT_MODEL": "opus"
+    "CLAUDE_CODE_SUBAGENT_MODEL": "opus",
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/dotfiles/claude/mods/quiet-footer"
   },
   "permissions": {
     "allow": [],
@@ -34,6 +34,7 @@
       "Bash(git reset --hard:*)"
     ]
   },
+  "model": "claude-opus-5-5",
   "disableClaudeAiConnectors": true,
   "skillOverrides": {
     "claude-api": "name-only",
@@ -190,21 +191,31 @@
   "spinnerTipsEnabled": false,
   "maxProseWidth": 100,
   "effortLevel": "medium",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "autoCompactWindow": 300000
+    },
+    "claude-fable-5-1": {
+      "autoCompactWindow": 300000
+    }
+  },
   "promptSuggestionEnabled": false,
   "awaySummaryEnabled": false,
   "tui": "default",
+  "voice": {
+    "enabled": false,
+    "mode": "hold"
+  },
   "autoMemoryEnabled": false,
   "skipDangerousModePermissionPrompt": true,
   "skipWorkflowUsageWarning": true,
+  "theme": "custom:quiet",
   "verbose": false,
   "preferredNotifChannel": "notifications_disabled",
   "autoCompactEnabled": true,
-  "modelSettings": {
-    "claude-opus-5-5": { "autoCompactWindow": 300000 },
-    "claude-fable-5-1": { "autoCompactWindow": 300000 }
-  },
   "showTurnDuration": false,
   "terminalProgressBarEnabled": false,
   "remoteControlAtStartup": false,
-  "skipAutoPermissionPrompt": true
+  "skipAutoPermissionPrompt": true,
+  "voiceEnabled": false
 }

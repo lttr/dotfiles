@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-import { readFileSync, existsSync } from "fs";
-import { execSync } from "child_process";
+import { readFileSync, existsSync, writeFileSync, renameSync, mkdirSync } from "fs";
+import { execSync, execFileSync, spawn } from "child_process";
 import { basename } from "path";
 import { homedir } from "os";
 
@@ -28,27 +28,6 @@ function getGitInfo() {
     branch,
     status: changeCount > 0 ? `±${changeCount}` : "",
   };
-}
-
-function formatTokenCount(tokens) {
-  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1)}M`;
-  if (tokens >= 1_000) return `${Math.round(tokens / 1_000)}k`;
-  return `${tokens}`;
-}
-
-function getContextWindowInfo(inputData) {
-  const { context_window } = inputData;
-  const percentage = context_window?.used_percentage ?? 0;
-  const usage = context_window?.current_usage;
-  const capacity = context_window?.context_window_size;
-
-  if (usage && capacity) {
-    const used = (usage.input_tokens || 0) + (usage.cache_creation_input_tokens || 0) + (usage.cache_read_input_tokens || 0);
-    return { bar: formatTokenCount(used), percentage, used };
-  }
-
-  const label = context_window?.used_percentage == null ? "–" : `${Math.round(percentage)}%`;
-  return { bar: label, percentage, used: 0 };
 }
 
 function getFirstUserMessage(transcriptPath) {
@@ -261,6 +240,110 @@ function colorize(text, color) {
   return `${color}${text}\x1b[0m`;
 }
 
+const PR_TTL_MS = 60_000;
+const PR_REFRESH_TIMEOUT_MS = 30_000;
+
+function azdoWebRepoUrl(remote) {
+  if (!remote) return null;
+  const ssh = remote.match(/^(?:ssh:\/\/)?git@ssh\.dev\.azure\.com(?::v3|:22\/v3)\/([^/]+)\/([^/]+)\/([^/]+?)(?:\.git)?$/);
+  if (ssh) return `https://dev.azure.com/${ssh[1]}/${ssh[2]}/_git/${ssh[3]}`;
+  const vsSsh = remote.match(/^(?:ssh:\/\/)?([^@]+)@vs-ssh\.visualstudio\.com(?::v3|:22\/v3)\/([^/]+)\/([^/]+)\/([^/]+?)(?:\.git)?$/);
+  if (vsSsh) return `https://dev.azure.com/${vsSsh[2]}/${vsSsh[3]}/_git/${vsSsh[4]}`;
+  const https = remote.match(/^https:\/\/(?:[^@/]+@)?((?:dev\.azure\.com|[^/]+\.visualstudio\.com)\/.+?)(?:\.git)?\/?$/);
+  if (https) return `https://${https[1]}`;
+  return null;
+}
+
+function prHost(remote) {
+  if (!remote) return null;
+  if (azdoWebRepoUrl(remote)) return "azdo";
+  if (/github\.com[:/]/.test(remote)) return "github";
+  return null;
+}
+
+function readJson(file) {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function writeJsonAtomic(file, data) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(data));
+  renameSync(tmp, file);
+}
+
+function run(cmd, args) {
+  return execFileSync(cmd, args, { encoding: "utf8", timeout: PR_REFRESH_TIMEOUT_MS, stdio: ["ignore", "pipe", "pipe"] });
+}
+
+function fetchAzdoPr(branch, remote) {
+  const found = JSON.parse(run("az", ["repos", "pr", "list", "--detect", "true", "--source-branch", branch, "--status", "active", "--top", "5", "-o", "json"]))[0];
+  if (!found) return null;
+  return { number: found.pullRequestId, url: `${azdoWebRepoUrl(remote)}/pullrequest/${found.pullRequestId}`, isDraft: !!found.isDraft };
+}
+
+function fetchGithubPr(branch) {
+  let found;
+  try {
+    found = JSON.parse(run("gh", ["pr", "view", branch, "--json", "number,url,isDraft,state"]));
+  } catch (e) {
+    if (/no pull requests found/i.test(String(e.stderr))) return null;
+    throw e;
+  }
+  return found.state === "OPEN" ? { number: found.number, url: found.url, isDraft: !!found.isDraft } : null;
+}
+
+// Runs detached from the status line: az/gh take ~1s and Claude Code cancels a status line that is still running.
+function refreshPr(host, branch, remote, cacheFile) {
+  let pr = null;
+  let error = null;
+  try {
+    pr = host === "azdo" ? fetchAzdoPr(branch, remote) : fetchGithubPr(branch);
+  } catch (e) {
+    error = String(e.stderr || e.message || e).slice(0, 300);
+  }
+  writeJsonAtomic(cacheFile, { checkedAt: Date.now(), pr, error });
+}
+
+function getBranchPr() {
+  const remote = execGit("git remote get-url origin");
+  const host = prHost(remote);
+  if (!host) return null;
+  const branch = execGit("git rev-parse --abbrev-ref HEAD");
+  if (!branch || branch === "HEAD") return null;
+  const gitDir = execGit("git rev-parse --path-format=absolute --git-common-dir");
+  if (!gitDir) return null;
+
+  const cacheDir = `${gitDir}/statusbar`;
+  const cacheFile = `${cacheDir}/pr-${branch.replace(/[^\w.-]/g, "_")}.json`;
+  const cache = readJson(cacheFile);
+  const now = Date.now();
+  const stale = !cache?.checkedAt || now - cache.checkedAt > PR_TTL_MS;
+  const refreshing = cache?.startedAt && now - cache.startedAt < PR_REFRESH_TIMEOUT_MS
+    && (!cache.checkedAt || cache.startedAt > cache.checkedAt);
+
+  if (stale && !refreshing) {
+    try {
+      mkdirSync(cacheDir, { recursive: true });
+      writeJsonAtomic(cacheFile, { ...cache, startedAt: now });
+      spawn(process.execPath, [process.argv[1], "--refresh-pr", host, branch, remote, cacheFile], {
+        detached: true,
+        stdio: "ignore",
+      }).unref();
+    } catch {}
+  }
+
+  return cache?.pr || null;
+}
+
+function formatPr(pr) {
+  const label = pr.isDraft ? `PR #${pr.number} draft` : `PR #${pr.number}`;
+  return colorize(`\x1b]8;;${pr.url}\x07${label}\x1b]8;;\x07`, "\x1b[4;38;5;248m");
+}
+
 function getCavemanBadge() {
   const flag = `${homedir()}/.claude/.caveman-active`;
   if (!existsSync(flag)) return null;
@@ -275,68 +358,41 @@ function getCavemanBadge() {
 }
 
 function generateStatusLine(inputData) {
-  const parts = [];
-  const {
-    workspace = {},
-    model = {},
-    version,
-    session_id,
-    transcript_path,
-  } = inputData;
+  const where = [];
+  const claude = [];
+  const { workspace = {}, model = {}, version } = inputData;
 
-  // Current directory
   if (workspace.current_dir) {
-    parts.push(
-      colorize(`/ ${basename(workspace.current_dir)}`, "\x1b[1;38;5;248m"),
-    );
+    where.push(colorize(`/ ${basename(workspace.current_dir)}`, "\x1b[1;38;5;248m"));
   }
 
-  // Git info
   const gitInfo = getGitInfo();
-  if (gitInfo) {
-    const gitText = `⌥ ${gitInfo.branch}`;
-    parts.push(colorize(gitText, "\x1b[38;5;242m"));
-  }
-
-  // Context window
-  const contextResult = getContextWindowInfo(inputData);
-  if (contextResult) {
-    const t = contextResult.used;
-    const color = t >= 500_000 ? "\x1b[38;5;196m" // ≥500k: red
-      : t >= 200_000 ? "\x1b[38;5;208m" // ≥200k: orange
-      : t >= 120_000 ? "\x1b[38;5;220m" // ≥120k: yellow
-      : t > 0 ? "\x1b[38;5;248m" // gray
-      : "\x1b[90m";
-    parts.push(colorize(contextResult.bar, color));
-  }
-
-  // Model
-  const modelName = (model.display_name || "Claude").replace(/\s*\(([^)]+?)\s*context\)/, " $1");
-  const effortLevel = inputData.effort?.level;
-  const effortSuffix = effortLevel ? ` ▸ ${effortLevel}` : "";
-  parts.push(colorize(`${modelName}${effortSuffix}`, "\x1b[90m"));
-
-  // Output style
-  const outputStyleName = inputData.output_style?.name;
-  if (outputStyleName && outputStyleName !== "default") {
-    parts.push(colorize(`≋ ${outputStyleName}`, "\x1b[90m"));
-  }
-
-  // Caveman mode
-  const cavemanBadge = getCavemanBadge();
-  if (cavemanBadge) parts.push(cavemanBadge);
-
-  // Version
-  if (version) {
-    parts.push(colorize(`v${version}`, "\x1b[90m"));
-  }
+  if (gitInfo) where.push(colorize(`⌥ ${gitInfo.branch}`, "\x1b[38;5;242m"));
 
   // Dr.Max enterprise login (see _claude_config_dir in functions)
   if (process.env.CLAUDE_CONFIG_DIR?.endsWith(".claude-drmax")) {
-    parts.push(colorize("Dr.Max", "\x1b[38;5;71m")); // muted green
+    where.push(colorize("Dr.Max", "\x1b[38;5;71m"));
   }
 
-  return parts.join(colorize(" | ", "\x1b[90m"));
+  const pr = getBranchPr();
+  if (pr) where.push(formatPr(pr));
+
+  const modelName = (model.display_name || "Claude").replace(/\s*\(([^)]+?)\s*context\)/, " $1");
+  const effortLevel = inputData.effort?.level;
+  claude.push(colorize(`${modelName}${effortLevel ? ` ▸ ${effortLevel}` : ""}`, "\x1b[90m"));
+
+  const outputStyleName = inputData.output_style?.name;
+  if (outputStyleName && outputStyleName !== "default") {
+    claude.push(colorize(`≋ ${outputStyleName}`, "\x1b[90m"));
+  }
+
+  const cavemanBadge = getCavemanBadge();
+  if (cavemanBadge) claude.push(cavemanBadge);
+
+  if (version) claude.push(colorize(`v${version}`, "\x1b[90m"));
+
+  const sep = colorize(" | ", "\x1b[90m");
+  return [where, claude].filter((row) => row.length).map((row) => row.join(sep)).join("\n");
 }
 
 function main() {
@@ -366,5 +422,9 @@ function main() {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  main();
+  if (process.argv[2] === "--refresh-pr") {
+    refreshPr(...process.argv.slice(3, 7));
+  } else {
+    main();
+  }
 }

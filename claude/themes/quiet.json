@@ -1,0 +1,7 @@
+{
+  "name": "Quiet",
+  "base": "dark",
+  "overrides": {
+    "warning": "ansi256(244)"
+  }
+}
