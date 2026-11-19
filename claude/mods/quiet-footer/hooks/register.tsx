@@ -18,14 +18,14 @@ function contextColor(tokens: number): string | undefined {
   return undefined
 }
 
-// "claude-opus-5-5" -> "Opus 5.5"; "Opus 5.5 (1M context)" -> "Opus 5.5"
+// "claude-opus-5-5" -> "opus-5.5"; "Opus 5.5 (1M context)" -> "opus-5.5"
 function shortModel(model: string): string {
   const [, family, major, minor] = model.match(/^claude-([a-z]+)-(\d+)-(\d+)/) ?? []
-  if (family) return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${major}.${minor}`
-  return model.replace(/\s*\([^)]*context\)/, '')
+  if (family) return `${family}-${major}.${minor}`
+  return model.replace(/\s*\([^)]*context\)/, '').toLowerCase().replace(/\s+/g, '-')
 }
 
-// "Opus 5.5/medium/concise"
+// "opus-5.5|medium|concise"
 async function modelLine($: EngineInterface): Promise<string> {
   const [model, effort, style] = await Promise.all([
     $.session.model(),
@@ -36,7 +36,7 @@ async function modelLine($: EngineInterface): Promise<string> {
     shortModel(model),
     typeof effort === 'string' ? effort : undefined,
     typeof style === 'string' && style.toLowerCase() !== 'default' ? style.toLowerCase() : undefined,
-  ].filter(Boolean).join('/')
+  ].filter(Boolean).join('|')
 }
 
 export const register: Register = on => {
