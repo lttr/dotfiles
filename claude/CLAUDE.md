@@ -26,7 +26,7 @@ Scripts: Deno + dax is the default for standalone scripts. Inside a Node.js proj
 
 ## Ticket and PR Numbers
 
-Whenever you encounter a ticket or PR number, always print it with a short description, or the original title if it is good. In a long context I can't recognize bare numbers.
+Whenever you encounter a ticket, PR or pipeline number, always print it with a short description, or the original title if it is good. In a long context I can't recognize bare numbers.
 
 ## Notes
 
