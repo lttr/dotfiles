@@ -1,6 +1,8 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 const SEPARATOR = ' · '
+// ansi256(242), the status line's branch gray; the theme's dim color is too bright
+const MODEL_COLOR = '#6c6c6c'
 const HIDDEN = /shift\+tab to cycle|esc to interrupt/
 
 function formatTokens(tokens: number): string {
@@ -46,7 +48,8 @@ export const register: Register = on => {
     return (
       <Text>
         {tokens !== undefined && <Text color={color} dimColor={!color}>{formatTokens(tokens) + SEPARATOR}</Text>}
-        <Text dimColor>{[model, ...kept].join(SEPARATOR)}</Text>
+        <Text color={MODEL_COLOR}>{model}</Text>
+        <Text dimColor>{kept.map(part => SEPARATOR + part).join('')}</Text>
       </Text>
     )
   })
