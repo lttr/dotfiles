@@ -1,1 +1,1 @@
-{ "name": "quiet-footer", "version": "0.1.0", "description": "Drops the auto-mode label and its shift+tab hint from the prompt footer" }
+{ "name": "quiet-footer", "version": "0.1.0", "description": "Prompt footer: context size and model/effort/style in place of the mode and interrupt hints" }

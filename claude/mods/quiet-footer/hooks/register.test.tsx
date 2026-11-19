@@ -10,13 +10,19 @@ const usage = (tokens?: number) => ({
   value: { startedAt: 0, context: { tokens, window: 1_000_000, percent: tokens && tokens / 10_000 }, rateLimits: [], cost: { usd: 0 } },
 })
 
-test('the footer shows the context size in place of the mode and interrupt hints', async ($, on) => {
+const session = (on: any) => {
+  on('session.model', () => ({ value: 'claude-opus-5-5' }))
+  on('settings.read', () => ({ value: { effortLevel: 'medium', outputStyle: 'Concise' } }))
+}
+
+test('the footer shows the context size and model line in place of the mode and interrupt hints', async ($, on) => {
   on('session.usage', () => usage(132_400))
+  session(on)
 
   for (const surface of ['terminal', 'desktop'] as const) {
     for (const [given, shown] of [
-      ['(shift+tab to cycle) · esc to interrupt', '132k'],
-      ['(shift+tab to cycle)', '132k'],
+      ['(shift+tab to cycle) · esc to interrupt', '132k · Opus 5.5/medium/concise'],
+      ['(shift+tab to cycle) · ? for shortcuts', '132k · Opus 5.5/medium/concise · ? for shortcuts'],
     ] as const) {
       const ui = await $.ui.mount({ ...hint(given), surface })
       expect((await ui.find({ type: 'Text', text: /132k/ }))?.text).toBe(shown)
@@ -25,14 +31,11 @@ test('the footer shows the context size in place of the mode and interrupt hints
   }
 })
 
-test('before the first response the hints are dropped and nothing is added', async ($, on) => {
+test('before the first response only the model line shows', async ($, on) => {
   on('session.usage', () => usage(undefined))
-  on('ui.render', { component: 'PromptHint' }, ($, e) => {
-    const { Text } = $.ui.resolve(e)
-    return <Text>{`[${e.props.hint}]`}</Text>
-  })
+  session(on)
 
   const ui = await $.ui.mount({ ...hint('(shift+tab to cycle) · esc to interrupt'), surface: 'terminal' })
-  expect((await ui.find({ type: 'Text' }))?.text).toBe('[]')
+  expect((await ui.find({ type: 'Text', text: /Opus/ }))?.text).toBe('Opus 5.5/medium/concise')
   await ui.unmount()
 })

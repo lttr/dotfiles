@@ -359,8 +359,7 @@ function getCavemanBadge() {
 
 function generateStatusLine(inputData) {
   const where = [];
-  const claude = [];
-  const { workspace = {}, model = {}, version } = inputData;
+  const { workspace = {} } = inputData;
 
   if (workspace.current_dir) {
     where.push(colorize(`/ ${basename(workspace.current_dir)}`, "\x1b[1;38;5;248m"));
@@ -377,22 +376,12 @@ function generateStatusLine(inputData) {
   const pr = getBranchPr();
   if (pr) where.push(formatPr(pr));
 
-  const modelName = (model.display_name || "Claude").replace(/\s*\(([^)]+?)\s*context\)/, " $1");
-  const effortLevel = inputData.effort?.level;
-  claude.push(colorize(`${modelName}${effortLevel ? ` ▸ ${effortLevel}` : ""}`, "\x1b[90m"));
-
-  const outputStyleName = inputData.output_style?.name;
-  if (outputStyleName && outputStyleName !== "default") {
-    claude.push(colorize(`≋ ${outputStyleName}`, "\x1b[90m"));
-  }
-
+  // Model/effort/style live in the footer (mods/quiet-footer)
   const cavemanBadge = getCavemanBadge();
-  if (cavemanBadge) claude.push(cavemanBadge);
-
-  if (version) claude.push(colorize(`v${version}`, "\x1b[90m"));
+  if (cavemanBadge) where.push(cavemanBadge);
 
   const sep = colorize(" | ", "\x1b[90m");
-  return [where, claude].filter((row) => row.length).map((row) => row.join(sep)).join("\n");
+  return where.join(sep);
 }
 
 function main() {
