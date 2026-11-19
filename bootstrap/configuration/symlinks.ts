@@ -131,7 +131,7 @@ export const symlinks: Config[] = [
   // ~/.claude is the private account, ~/.claude-drmax the Dr.Max enterprise one
   // (selected by _claude_config_dir in functions); both share the same config
   ...[".claude", ".claude-drmax"].flatMap((configDir) =>
-    ["settings.json", "CLAUDE.md", "output-styles", "agents", "skills", "hooks"]
+    ["settings.json", "CLAUDE.md", "output-styles", "agents", "skills", "hooks", "themes"]
       .map((name) => ({
         symlink: {
           dest: path.join(HOME, configDir, name),
