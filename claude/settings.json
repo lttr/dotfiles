@@ -34,7 +34,7 @@
       "Bash(git reset --hard:*)"
     ]
   },
-  "model": "claude-opus-5-5",
+  "model": "opus",
   "disableClaudeAiConnectors": true,
   "skillOverrides": {
     "claude-api": "name-only",
