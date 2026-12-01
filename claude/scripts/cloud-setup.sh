@@ -12,16 +12,25 @@ set -euo pipefail
 # this script needs it on PATH now.
 curl -fsSL https://vite.plus | VP_NODE_MANAGER=yes VP_PM_MANAGER=yes bash
 export PATH="$HOME/.local/share/vite-plus/bin:$PATH"
+# The Claude session's shell reads neither this PATH nor ~/.bashrc, so link
+# the shims (vp, vpx, node, pnpm, …) into a directory that is already on PATH.
+ln -sf "$HOME"/.local/share/vite-plus/bin/* /usr/local/bin/
 vp env default 26
 vp env default pnpm@12
 # No `vp env install` here: run bare, it ignores these defaults and installs
 # only a project's pin, so outside a repo it exits 1 and set -e aborts the
 # script. Nothing needs it, since the shims download on first use.
 
-# The repo's checkout, if the script runs inside one; the plugins below come
-# from its settings.json.
+# The setup script runs in the environment's cwd (/home/user), not inside the
+# checkout, so look for the cloned repos there as well as in the current repo.
+# The plugins below come from their .claude/settings.json files.
 repo="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-echo "cloud-setup: cwd=$PWD repo=${repo:-none}"
+settings_files=()
+for f in ${repo:+"$repo/.claude/settings.json"} "$PWD"/*/.claude/settings.json /home/user/*/.claude/settings.json; do
+  [[ -f "$f" ]] && settings_files+=("$(realpath "$f")")
+done
+mapfile -t settings_files < <(printf '%s\n' "${settings_files[@]}" | sort -u | sed '/^$/d')
+echo "cloud-setup: cwd=$PWD repo=${repo:-none} settings=${settings_files[*]:-none}"
 
 # playwright-cli (vp global) drives the browser for the run/verify skills.
 # Its default browser is the system Chrome, which the container lacks;
@@ -35,30 +44,35 @@ cat > ~/.playwright/cli.config.json <<JSON
 JSON
 playwright-cli install-browser chromium
 
-# Claude Code plugins: the marketplaces and plugins declared in
-# the repo's .claude/settings.json. node reads the JSON, since jq may be absent.
-settings="$repo/.claude/settings.json"
-if [[ -z "$repo" || ! -f "$settings" ]]; then
+# Claude Code plugins: the marketplaces and plugins declared in the repos'
+# .claude/settings.json files. node reads the JSON, since jq may be absent.
+# User scope, so installing writes nothing into the checkouts.
+if [[ ${#settings_files[@]} -eq 0 ]]; then
   echo "cloud-setup: no .claude/settings.json found, skipping plugins"
   exit 0
 fi
 
-marketplaces="$(node -p "
-  Object.values(require('$settings').extraKnownMarketplaces ?? {})
-    .map((m) => m.source.repo)
-    .join(' ')
-")"
+read_settings() {
+  node -e '
+    const [key, ...files] = process.argv.slice(1);
+    const out = new Set();
+    for (const f of files) {
+      const s = require(f);
+      if (key === "marketplaces") {
+        for (const m of Object.values(s.extraKnownMarketplaces ?? {})) out.add(m.source.repo);
+      } else {
+        for (const [p, on] of Object.entries(s.enabledPlugins ?? {})) if (on) out.add(p);
+      }
+    }
+    console.log([...out].join(" "));
+  ' "$1" "${settings_files[@]}"
+}
 
-plugins="$(node -p "
-  Object.keys(require('$settings').enabledPlugins ?? {})
-    .join(' ')
-")"
-
-for repo in $marketplaces; do
-  claude plugin marketplace add "$repo"
+for marketplace in $(read_settings marketplaces); do
+  claude plugin marketplace add "$marketplace"
 done
 claude plugin marketplace update
 
-for plugin in $plugins; do
-  claude plugin install --scope project "$plugin"
+for plugin in $(read_settings plugins); do
+  claude plugin install --scope user "$plugin"
 done
