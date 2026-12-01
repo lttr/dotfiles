@@ -13,8 +13,10 @@ set -euo pipefail
 curl -fsSL https://vite.plus | VP_NODE_MANAGER=yes VP_PM_MANAGER=yes bash
 export PATH="$HOME/.local/share/vite-plus/bin:$PATH"
 # The Claude session's shell reads neither this PATH nor ~/.bashrc, so link
-# the shims (vp, vpx, node, pnpm, …) into a directory that is already on PATH.
-ln -sf "$HOME"/.local/share/vite-plus/bin/* /usr/local/bin/
+# the shims (vp, vpx, node, pnpm, …) into ~/.local/bin, which is on its PATH
+# ahead of the image's /opt/node22/bin.
+mkdir -p "$HOME/.local/bin"
+ln -sf "$HOME"/.local/share/vite-plus/bin/* "$HOME/.local/bin/"
 vp env default 26
 vp env default pnpm@12
 # No `vp env install` here: run bare, it ignores these defaults and installs
