@@ -17,8 +17,26 @@ export PATH="$HOME/.local/share/vite-plus/bin:$PATH"
 # ahead of the image's /opt/node22/bin.
 mkdir -p "$HOME/.local/bin"
 ln -sf "$HOME"/.local/share/vite-plus/bin/* "$HOME/.local/bin/"
-vp env default 26
+node_major=26
+vp env default "$node_major"
 vp env default pnpm@12
+
+# Fail setup now if the session would start without the toolchain: the
+# links must exist and the node shim must resolve to the default above.
+# (Whether ~/.local/bin wins on the session's PATH can't be checked from
+# here; it does on the current image, ahead of /opt/node22/bin.)
+for bin in vp vpx node pnpm; do
+  if [[ ! -x "$HOME/.local/bin/$bin" ]]; then
+    echo "cloud-setup: $bin is missing from ~/.local/bin" >&2
+    exit 1
+  fi
+done
+node_version="$(cd / && "$HOME/.local/bin/node" -v)"
+if [[ "$node_version" != "v$node_major".* ]]; then
+  echo "cloud-setup: expected Node $node_major from the vp shim, got $node_version" >&2
+  exit 1
+fi
+echo "cloud-setup: vp $("$HOME/.local/bin/vp" --version 2>/dev/null | head -1), node $node_version"
 # No `vp env install` here: run bare, it ignores these defaults and installs
 # only a project's pin, so outside a repo it exits 1 and set -e aborts the
 # script. Nothing needs it, since the shims download on first use.
