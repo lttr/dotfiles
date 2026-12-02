@@ -191,14 +191,7 @@
   "spinnerTipsEnabled": false,
   "maxProseWidth": 100,
   "effortLevel": "medium",
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "autoCompactWindow": 300000
-    },
-    "claude-fable-5-1": {
-      "autoCompactWindow": 300000
-    }
-  },
+  "autoCompactWindow": 300000,
   "promptSuggestionEnabled": false,
   "awaySummaryEnabled": false,
   "tui": "default",
