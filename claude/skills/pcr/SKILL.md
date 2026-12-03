@@ -1,6 +1,6 @@
 ---
 name: pcr
-description: Inspect, edit, save, revert and export photos with `pcr`, the Photo Cruiser command line (crop, rotate, auto levels, exposure and other one-slider tools). Use when asked to edit, crop, straighten, brighten, fix or export photos, to export or archive a folder of (starred) photos as JPEGs, to apply the same change to many photos, or to read or change Photo Cruiser's edits and backups (`.photo-cruiser/` folders). Also for converting HEIC and other photos to JPEG and for one photo sized for a web page (`--max-side`, `--quality`). Not for WebP/AVIF output, stripping metadata, exact sizes or graphics (use img-optimize).
+description: Inspect, edit, save, revert and export photos with `pcr`, the Photo Cruiser command line (crop, rotate, auto levels, exposure and other one-slider tools). Use when asked to edit, crop, straighten, brighten, fix or export photos, to export or archive a folder of (starred) photos as JPEGs, to apply the same change to many photos, or to read or change Photo Cruiser's edits and backups (`.photo-cruiser/` folders). Also for converting HEIC and other photos to JPEG and for one photo sized for a web page (`--max-side`, `--quality`). Not for WebP/AVIF output, stripping metadata, exact sizes or graphics.
 ---
 
 # pcr: Photo Cruiser from the command line
