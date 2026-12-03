@@ -1,6 +1,6 @@
 ---
 name: img-optimize
-description: This skill should be used when optimizing, converting, or resizing images. Trigger when user mentions image optimization, HEIC/HEIF conversion, JPEG/PNG/WebP/AVIF processing, reducing image file size, or batch image processing. Uses sharp-cli as the primary tool.
+description: This skill should be used when optimizing, converting, or resizing images. Trigger when user mentions image optimization, HEIC/HEIF conversion, JPEG/PNG/WebP/AVIF processing, reducing image file size, or batch image processing. Uses sharp-cli as the primary tool. For photos exported as JPEG or PNG (archiving a folder, HEIC to JPEG, one photo resized for a web page, photos with Photo Cruiser edits or stars) use the pcr skill instead; this one is for WebP/AVIF output, stripping metadata, exact sizes and graphics.
 ---
 
 # Image Optimization Skill
