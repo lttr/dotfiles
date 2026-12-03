@@ -735,3 +735,12 @@ claude-lean() {
     claude --setting-sources '' --settings ~/dotfiles/claude/lean-settings.json \
         --tools "${LEAN_TOOLS:-Read,Edit,Write,Glob,Grep,Bash,Skill,ToolSearch}" "$@"
 }
+
+# Claude Code with artifacts on. A user-settings `false` beats --settings, so drop the
+# user source and pass a copy of claude/settings.json with enableArtifact flipped.
+claude-artifact() {
+    local s=${XDG_RUNTIME_DIR:-/tmp}/claude-artifact-settings.json
+    jq '.enableArtifact = true' ~/dotfiles/claude/settings.json >| $s || return
+    claude --setting-sources project,local --settings $s "$@"
+}
+alias cla=claude-artifact

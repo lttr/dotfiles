@@ -10,6 +10,9 @@ Token numbers are from `claude -p "/context"` with one setting changed at a time
 `claude --settings '{...}'`. If a user-settings `false` can't be overridden (e.g. `enableArtifact`),
 add `--setting-sources ""` (drops the whole config).
 
+`claude-artifact` (alias `cla`, in `functions`) keeps the config and turns artifacts on: it drops
+the user source and passes a copy of `settings.json` with `enableArtifact: true`.
+
 ## Context savers
 
 ### Auto-compact
@@ -73,7 +76,7 @@ To enable one, remove it from `deny`, plus the extra steps listed below.
 
 | Setting | Enable with |
 |---|---|
-| `enableArtifact: false` | `true` |
+| `enableArtifact: false` | `true`, or `claude-artifact` for one session |
 | `disableRemoteControl: true` | `false`; `remoteControlAtStartup: true` to start it automatically |
 | `promptSuggestionEnabled: false` | `true` |
 | `awaySummaryEnabled: false` | `true` |
