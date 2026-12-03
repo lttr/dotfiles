@@ -24,6 +24,10 @@ Scripts: Deno + dax is the default for standalone scripts. Inside a Node.js proj
 - When work is complete and no follow-up work or questions remain, proactively ask: "Run /commit <suggested-message>?"
 - If I say "ship it" after a piece of work, verify the work is really done. Then deliver it through the project's usual process (commit, feature branch, push, PR, release, deploy, ...) without asking.
 
+## Text Others Read
+
+In text others read (tickets, PRs, docs), cite only committed and pushed files, never `.aiwork/`, ignored or local paths. Otherwise state the facts inline.
+
 ## Ticket and PR Numbers
 
 Whenever you encounter a ticket, PR or pipeline number, always print it with a short description, or the original title if it is good. In a long context I can't recognize bare numbers.
