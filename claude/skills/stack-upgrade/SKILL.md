@@ -59,6 +59,30 @@ ported is adapted to the project:
 - Never introduce an add-on the project doesn't have (Nuxt UI, a db layer,
   zod, a `docs/` folder).
 
+## Single package or workspace
+
+The template is a single package. The project may be a pnpm workspace with
+the Nuxt app in a subfolder; both shapes are fine and the run never proposes
+changing one into the other. In §0 find the two places:
+
+- **`$ROOT`**: the repo root. Workspace-level things live here: Node and
+  pnpm pins, `pnpm-workspace.yaml`, the lockfile, `vite.config.ts` with
+  `fmt`, `lint` and `staged`, git hooks, `CLAUDE.md`, `.claude/`.
+- **`$APP`**: the folder with `nuxt.config.*`. App-level things live here:
+  Nuxt and its dependencies, `nuxt.config.ts`, `tsconfig.json`, the ESLint
+  config, tests, `.env.example`, the `postinstall` script.
+
+In a single package both are the same folder. In a workspace, a template
+file maps to whichever of the two the project already uses for it, paths in
+a rule's check are relative to `$APP` for app-level rules, Nuxt commands
+run in `$APP`, and dependency commands name the package
+(`vp update --filter <pkg> --latest <dep> …`). With several Nuxt apps, ask
+which one; one app per run.
+
+Decisions in the template that describe **its own shape** are not rules and
+not rule candidates: single package, the example feature, which add-ons it
+ships as layers.
+
 ## Prerequisites
 
 - `vp` (Vite+) on PATH, `git`, Node. `gh` for release notes; without it, read
@@ -102,6 +126,7 @@ When the user declines a proposal, record it this way in the same run.
 1. `git status --short` must be empty. If not, stop and ask the user to
    commit or stash.
 2. Read the repo root, `git log --oneline -15`, the project's `CLAUDE.md`.
+   Set `$ROOT` and `$APP`.
    **Commit style:** match the repo's. Only when it has no recognizable
    style, use Conventional Commits (`build:` runtime and toolchain, `deps:`
    versions, `refactor:` code moves, `chore:` config, `docs:` docs).
@@ -121,7 +146,8 @@ When the user declines a proposal, record it this way in the same run.
 
 Walk every rule in `rules.md` and mark it **ok**, **gap**, **n/a** or
 **deviation**. Then read the template's `docs/decisions.md` against the
-catalog: a decision there that no rule covers is a **new rule candidate**.
+catalog: a decision there that no rule covers, and that is not about the
+template's own shape, is a **new rule candidate**.
 Treat it as `propose`, and in the final report suggest adding it to
 `rules.md`.
 

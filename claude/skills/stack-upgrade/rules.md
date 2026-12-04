@@ -9,6 +9,9 @@ the template clone (`$REF`), and the why from its `docs/decisions.md`. Port
 the setting, not the template's comments or formatting. `latest` means
 resolve it live (`vp view <pkg> version`).
 
+Stages 2, 3 and 8 and the hooks are workspace-level (`$ROOT`); stages 4–6,
+ESLint and tests are app-level (`$APP`). See SKILL.md.
+
 Rules in a table are simple: the check is "the project has it as in the
 template", the apply is "port it".
 
@@ -78,6 +81,13 @@ husky, lint-staged, `simple-git-hooks`, standalone oxlint, a
 
 - apply: remove, move their config into `vite.config.ts`, `vp install`.
 - mode: auto when Vite+ already covers the setting; try otherwise.
+
+**cfg.editorconfig**: no `.editorconfig`.
+
+- apply: delete it. First run `vp fmt --check`; after deleting, run it
+  again. If files would now change, the formatter was reading a value from
+  it: put that value into the `fmt` block instead.
+- mode: auto.
 
 **vp.fmt**: `vite.config.ts` exports `defineConfig` from `vite-plus` with a
 `fmt` block.
@@ -261,7 +271,8 @@ block in `vite.config.ts`); `pre-push` runs only what pre-commit doesn't
 
 **vp.scripts**: plain `package.json` scripts, no `run.tasks`.
 
-- mode: propose. Script names stay the project's.
+- mode: propose. Script names stay the project's. applies when: single
+  package. A workspace keeps its tasks (they cache across packages).
 
 ## Stage 8: AI tooling
 
