@@ -1,4 +1,4 @@
-import { HOME } from "../constants.ts";
+import { DOTFILES, HOME } from "../constants.ts";
 import type { Config } from "../deps.ts";
 import { aptUpdate, gnupg2 } from "./apt.ts";
 
@@ -222,6 +222,38 @@ const dockerEngine: Config = {
   },
 };
 
+/** Rust toolchain; ~/.cargo/env is sourced from zshenv. */
+const rust: Config = {
+  inlineScript: {
+    name: "rust",
+    testScript: `command -v cargo || test -x "${HOME}/.cargo/bin/cargo"`,
+    setScript: `
+      set -e
+      sudo apt-get install -y build-essential
+      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
+    `,
+  },
+};
+
+/**
+ * Window raiser behind the Super+1..9 panel shortcuts, built from this repo.
+ * Rebuilds whenever its sources are newer than the installed binary, so
+ * editing it and re-running bootstrap is enough.
+ */
+const cosmicRaise: Config = {
+  inlineScript: {
+    name: "cosmic-raise",
+    testScript: `
+      cd "${DOTFILES}/cosmic/cosmic-raise" &&
+      test -x "${HOME}/.cargo/bin/cosmic-raise" &&
+      test -z "$(find src Cargo.toml Cargo.lock -newer "${HOME}/.cargo/bin/cosmic-raise")"
+    `,
+    setScript:
+      `"${HOME}/.cargo/bin/cargo" install --locked --path "${DOTFILES}/cosmic/cosmic-raise"`,
+    dependsOn: rust,
+  },
+};
+
 const brewPackages = [
   { name: "antidote", executable: "atuin" }, // A hact to not install antidote every time, since there is no executable for it
   { name: "atuin" },
@@ -441,6 +473,7 @@ export const customInstalls: Config[] = [
   azureCli,
   brew,
   claudeCode,
+  cosmicRaise,
   cursors,
   dockerEngine,
   exp,
@@ -460,6 +493,7 @@ export const customInstalls: Config[] = [
   ...obsidian,
   onePassword,
   pnpm,
+  rust,
   soundSwitcherIndicator,
   ...brewPackages.map((brewConfig) => ({
     brew: { ...brewConfig, dependsOn: brew },

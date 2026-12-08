@@ -9,7 +9,7 @@ Personal dotfiles for PopOS/Ubuntu. Deployed via symlinks.
 - `bootstrap/` - Deno-based installer (TS tasks under `configuration/`)
 - `claude/` - Claude Code config (agents, skills, hooks, output-styles, scripts)
 - `scripts/<category>/` - utility scripts (shell/, git/, dev/, graphics/, ...)
-- `cosmic/` - COSMIC desktop config; see `cosmic/dock-gray-icons.md` for the grayscale panel-icon setup. `cosmic/cosmic-raise/` is the Rust window raiser behind Super+1..9 (install: `cargo install --path cosmic/cosmic-raise`)
+- `cosmic/` - COSMIC desktop config; see `cosmic/dock-gray-icons.md` for the grayscale panel-icon setup. `cosmic/cosmic-raise/` is the Rust window tool (raise, focus check, minimize) behind Super+1..9 and other shortcuts; installed by bootstrap, see its README
 
 ## Workflow
 

@@ -111,7 +111,7 @@
         ],
         key: "b",
         description: Some("Minimize all but active"),
-    ): Spawn("cosmic-ext-window-helper minimize true \'not is_active and not is_minimized and workspace.has_focus\'"),
+    ): Spawn("cosmic-raise --minimize-others"),
     (
         modifiers: [
             Super,
@@ -388,7 +388,7 @@
         ],
         key: "d",
         description: Some("Show desktop"),
-    ): Spawn("cosmic-ext-window-helper minimize true \'not is_minimized and workspace.has_focus\'"),
+    ): Spawn("cosmic-raise --minimize-all"),
     (
         modifiers: [
             Super,

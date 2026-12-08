@@ -1,5 +1,5 @@
 #!/bin/sh
-# DEPRECATED: X11/GNOME only, not compatible with COSMIC/Wayland (replaced by cosmic-ext-window-helper)
+# DEPRECATED: X11/GNOME only, not compatible with COSMIC/Wayland (replaced by cosmic-raise --minimize-others)
 
 # Get the active window ID
 ACTIVE_WINDOW=$(xdotool getactivewindow)

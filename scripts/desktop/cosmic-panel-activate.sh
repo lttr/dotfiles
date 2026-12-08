@@ -6,9 +6,7 @@
 # Usage: cosmic-panel-activate.sh <slot-number>  (1-indexed)
 #
 # Prerequisites:
-#   - cosmic-raise (~/dotfiles/cosmic/cosmic-raise; install: cargo install --path cosmic/cosmic-raise)
-#     Falls back to cosmic-ext-window-helper (https://github.com/lapause/cosmic-ext-window-helper),
-#     which works but adds ~0.3 s per keypress.
+#   - cosmic-raise on PATH (~/dotfiles/cosmic/cosmic-raise, installed by bootstrap)
 #   - COSMIC desktop with panel favorites configured
 #   - Each favorite app needs a .desktop file with StartupWMClass matching its Wayland app_id
 #   - Bind Super+1..9 to this script in COSMIC Settings > Keyboard Shortcuts
@@ -113,15 +111,12 @@ if [[ -z "$EXEC_CMD" ]]; then
   exit 1
 fi
 
-# Activate existing window, or launch if none found (exit code 10)
-raise() {
-  if [[ -x "$HOME/.cargo/bin/cosmic-raise" ]]; then
-    "$HOME/.cargo/bin/cosmic-raise" "$APP_ID"
-  else
-    cosmic-ext-window-helper activate "app_id = '${APP_ID}'"
-  fi
-}
-if ! raise 2>/dev/null; then
+# Activate an existing window, or launch the app if it has none (exit code 10)
+rc=0
+cosmic-raise "$APP_ID" || rc=$?
+if [[ $rc -eq 10 ]]; then
   nohup $EXEC_CMD &>/dev/null &
   disown
+elif [[ $rc -ne 0 ]]; then
+  exit "$rc"
 fi

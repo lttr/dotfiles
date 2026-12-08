@@ -23,10 +23,10 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * GUI apps (e.g. Claude Desktop) launch us with a minimal PATH that lacks the
- * user bin dirs, so helpers like cosmic-ext-window-helper and edgeopen would
- * not be found. Prepend them.
+ * user bin dirs, so helpers like cosmic-raise and edgeopen would not be
+ * found. Prepend them.
  */
-const USER_PATHS = [`${HOME}/bin`, `${HOME}/.local/bin`, `${HOME}/.deno/bin`];
+const USER_PATHS = [`${HOME}/bin`, `${HOME}/.local/bin`, `${HOME}/.cargo/bin`, `${HOME}/.deno/bin`];
 Deno.env.set(
   "PATH",
   [...USER_PATHS, ...(Deno.env.get("PATH") ?? "/usr/local/bin:/usr/bin:/bin").split(":")]
@@ -72,30 +72,31 @@ function cmdline(pid: number): string {
   }
 }
 
-type Toplevel = {
-  app_id: string;
-  is_active: boolean;
-  output: { has_focus: boolean };
-};
-
-/** Is `appId` the focused window on the focused output? */
-async function isFocused(appId: string): Promise<boolean> {
+/** Run cosmic-raise and return its exit code (-1 if it could not run). */
+async function cosmicRaise(...args: string[]): Promise<number> {
   try {
-    const out = await new Deno.Command("cosmic-ext-window-helper", {
-      args: ["state"],
+    const { code } = await new Deno.Command("cosmic-raise", {
+      args,
+      stdout: "null",
       stderr: "null",
     }).output();
-    const windows: Toplevel[] = JSON.parse(new TextDecoder().decode(out.stdout));
-    return windows.some((w) => w.app_id === appId && w.is_active && w.output.has_focus);
+    return code;
   } catch {
-    return true; // no helper / unexpected output: nothing to wait for
+    return -1;
   }
+}
+
+/** Is `appId` the focused window? cosmic-raise exits 0 if so, 1 if not, 10 if it has no window. */
+async function isFocused(appId: string): Promise<boolean> {
+  const code = await cosmicRaise("--is-focused", appId);
+  // Anything else means no usable helper: nothing to wait for.
+  return code !== 1 && code !== 10;
 }
 
 /**
  * Raise the browser window. Handing a URL to an already-running browser does
  * not raise it under Wayland/COSMIC — the compositor decides focus, and this
- * process is not the focused app. cosmic-ext-window-helper asks the compositor
+ * process is not the focused app. cosmic-raise asks the compositor
  * directly. Called only after the hand-off process has exited (it would steal
  * focus back on exit), and stops the moment the window holds focus: if the
  * user switches away after that, leave them alone. Retries only cover a cold
@@ -107,11 +108,7 @@ async function raise(appId: string) {
       log(`raise ${appId}: focused after ${i} activate attempt(s)`);
       return;
     }
-    await new Deno.Command("cosmic-ext-window-helper", {
-      args: ["activate", `app_id = '${appId}'`],
-      stdout: "null",
-      stderr: "null",
-    }).output().catch(() => undefined);
+    await cosmicRaise(appId);
     await sleep(300);
   }
   log(`raise ${appId}: gave up, window never got focus`);

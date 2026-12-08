@@ -3,11 +3,10 @@
 set -uo pipefail
 
 URL="https://calendar.google.com/calendar/u/0/r"
-QUERY="app_id ~= 'calendar.google.com'"
 
-if cosmic-ext-window-helper list "$QUERY" 2>/dev/null | grep -q '"id"'; then
-  exec cosmic-ext-window-helper activate "$QUERY"
-fi
+# Chrome names app windows after the URL, e.g. chrome-calendar.google.com__...-Default
+cosmic-raise --contains calendar.google.com
+[[ $? -eq 10 ]] || exit 0
 
 exec google-chrome-stable \
   --profile-directory=Default \
