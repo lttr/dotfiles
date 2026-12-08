@@ -37,10 +37,12 @@ keeps its untouched original in a backup, so any save can be reverted.
   the rendered result under the photo's name. Later saves render from that original again, so quality
   never degrades and edits never stack up: each save replaces the previous result.
 - `pcr revert` moves the original back, byte for byte, and deletes the sidecar.
-- The star (a photo worth keeping) is XMP `xmp:Rating` 1, unstarred 0. JPEG and WebP carry it in the
-  file (only the XMP packet changes, mtime kept); other formats in a `<photo>.xmp` sidecar next to it.
-  Save and revert carry it over to the new file. `pcr list DIR --starred` lists the starred photos,
-  `pcr info` shows `star` and `rating`.
+- The star (a photo worth keeping) is XMP `xmp:Rating` 1, unstarred 0, rejected -1 (the odd photo
+  out of a set to keep: exporting its folder leaves it out). JPEG and WebP carry it in the file (only
+  the XMP packet changes, mtime kept); other formats in a `<photo>.xmp` sidecar next to it. Save and
+  revert carry it over to the new file. `pcr star FILE...` stars, `--reject` rejects, `--off` clears
+  either. `pcr list DIR --starred` lists the starred photos, `pcr info` shows `star`, `rejected` and
+  `rating`.
 - Saving keeps the format for JPEG (original quantisation tables, raised to at least quality 95), PNG
   and WebP. AVIF, HEIC, BMP and GIF photos become JPEG: `IMG.HEIC` turns into `IMG.jpg`, the `path` in
   the save report is the new name, and the sidecar and backup keep the original name. Save refuses
@@ -189,12 +191,12 @@ Undo: `pcr revert FILE --json` restores the original and drops all edits. To und
 stack without that op. To find every edited photo in a folder, run `pcr edits` on each `list` entry and
 look at `saved` (`null` means never saved) and `dirty`.
 
-Export with `pcr export INPUT... -o OUT --json`: photos and folders, never touching the photos
+Export with `pcr export INPUT... -o OUT --no-star --json`: photos and folders, never touching the photos
 themselves. Two common calls:
 
-- Archive a folder: `pcr export DIR -o OUT --starred --json`. "Export the starred photos of X into
+- Archive a folder: `pcr export DIR -o OUT --starred --no-star --json`. "Export the starred photos of X into
   Y, keeping the folder structure" is exactly this command; one call does all of it.
-- One photo for a web page: `pcr export IMG.HEIC -o hero.jpg --max-side 1920 --quality 80 --json`.
+- One photo for a web page: `pcr export IMG.HEIC -o hero.jpg --max-side 1920 --quality 80 --no-star --json`.
 
 Rules, the same for every input:
 
@@ -208,7 +210,8 @@ Rules, the same for every input:
   photo goes into `OUT/`. One photo with a folder `-o` lands in `OUT/<name>.jpg`.
 - Sub-folders are mirrored; hidden ones (`.photo-cruiser/`) are skipped, folders with nothing to
   export aren't created. `--starred` keeps only starred photos, also the ones named directly;
-  without it every photo is exported.
+  without it every photo is exported except the rejected ones in the input folders (listed in
+  `rejected`; a rejected photo named directly is exported).
 - Edits: each photo's own (saved or not). `--no-edits` exports the originals. `--edits FILE` uses
   that stack instead, and only works with exactly one photo as input (exit 1 `usage` otherwise).
 - Every folder output is a JPEG (archive preset: mozjpeg, progressive, quality 92; `--quality N`
@@ -222,7 +225,9 @@ Rules, the same for every input:
   An unedited JPEG is copied byte for byte unless it is over the size limit or re-encoding makes it
   at least 20 % smaller (camera JPEGs usually shrink by 40-60 %). A PNG output is always encoded.
 - EXIF (made upright), colour profile, star and file time carry over. A photo whose star can't be
-  written into its JPEG fails.
+  written into its JPEG fails. Always pass `--no-star` (exported photos get rating 0, the photos
+  keep theirs), unless the user asks to keep the stars. To clear stars in an earlier export,
+  `pcr star --off` its files.
 - Files in the input folders that aren't photos pcr can read (videos, TIFF, RAW, documents) aren't
   exported. They're listed in `unreadable`, with a warning on stderr that counts them by extension.
   Exit stays 0. Always tell the user about them (e.g. "120 .mov and 3 .tif weren't exported"), so
@@ -358,6 +363,9 @@ Options:
       --starred
           Only starred photos, also the ones named directly
 
+      --no-star
+          Leave the star out of the exported photos (rating 0); the photos keep theirs
+
       --quality <QUALITY>
           JPEG quality 1-100 (default: the archive preset, 92)
 
@@ -434,7 +442,7 @@ Options:
 ### `pcr star`
 
 ```text
-Star photos (XMP `xmp:Rating` 1), or unstar them with `--off` (rating 0). JPEG and WebP get it in the file (only the XMP packet changes), other formats in a `<photo>.xmp` sidecar
+Star photos (XMP `xmp:Rating` 1), reject them with `--reject` (rating -1: exporting their folder leaves them out), or clear either with `--off` (rating 0). JPEG and WebP get it in the file (only the XMP packet changes), other formats in a `<photo>.xmp` sidecar
 
 Usage: pcr star [OPTIONS] <FILES>...
 
@@ -443,6 +451,8 @@ Arguments:
 
 Options:
       --off
+
+      --reject
 
       --json
 
