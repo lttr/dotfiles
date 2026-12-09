@@ -194,6 +194,7 @@ const EDGE_HOSTS = [
   "sharepoint.com",
   "teams.microsoft.com",
   "cloud.microsoft", // outlook.cloud.microsoft, bookings.cloud.microsoft, ...
+  "login.microsoftonline.com", // Entra ID sign-in, e.g. SSO links from CLIs
   "mydrmax.atlassian.net",
   "atlassian.com",
   "lucid.app",
