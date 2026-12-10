@@ -383,7 +383,15 @@ async function scan(): Promise<Project[]> {
 const clients = new Set<ServerResponse>();
 
 async function broadcast() {
-  const payload = `data: ${JSON.stringify(await scan())}\n\n`;
+  let state: Project[];
+  try {
+    state = await scan();
+  } catch (e) {
+    // A file renamed or deleted mid-scan; the watch event it fires rescans.
+    console.error(e);
+    return;
+  }
+  const payload = `data: ${JSON.stringify(state)}\n\n`;
   for (const c of clients) {
     try {
       c.write(payload);
