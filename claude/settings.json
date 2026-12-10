@@ -190,7 +190,9 @@
   "feedbackDrafts": "off",
   "spinnerTipsEnabled": false,
   "maxProseWidth": 100,
-  "effortLevel": "medium",
+  "modelSettings": {
+    "claude-opus-5-5": { "effortLevel": "medium" }
+  },
   "autoCompactWindow": 300000,
   "promptSuggestionEnabled": false,
   "awaySummaryEnabled": false,
