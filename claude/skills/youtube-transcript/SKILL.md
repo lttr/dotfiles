@@ -52,7 +52,7 @@ If mode is **transcript-only**: report file path, language, line count. **Stop h
 
 ## Step 3: Delegate writing to Sonnet subagent
 
-Use the Task tool with `model: sonnet` and `subagent_type: general-purpose`. Pass **everything inline** in the prompt so the subagent needs only a single Write tool call:
+Use the Agent tool with `model: sonnet` and `subagent_type: general-purpose`. Pass **everything inline** in the prompt so the subagent needs only a single Write tool call:
 
 - The full transcript text (paste it into the prompt)
 - The video metadata (title, channel, duration)

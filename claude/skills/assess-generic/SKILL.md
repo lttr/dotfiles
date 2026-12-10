@@ -1,7 +1,7 @@
 ---
 name: assess-generic
 disable-model-invocation: true
-allowed-tools: Read, Glob, Grep, Bash(git:*), Bash(ls:*), Bash(wc:*), Bash(cat:*), Bash(head:*), Bash(find:*), Bash(fd:*), Bash(du:*), Bash(cloc:*), Task
+allowed-tools: Read, Glob, Grep, Bash(git:*), Bash(ls:*), Bash(wc:*), Bash(cat:*), Bash(head:*), Bash(find:*), Bash(fd:*), Bash(du:*), Bash(cloc:*), Agent
 description: Assess a repository's structure, tech stack, and health
 argument-hint: [focus-area]
 ---
@@ -82,7 +82,7 @@ Keep the report scannable. Use tables and bullet points. Front-load the most imp
 
 ## Exploration Strategy
 
-Use the Explore agent (Task tool with subagent_type=Explore) for:
+Use the Explore agent (Agent tool with subagent_type=Explore) for:
 
 - Understanding overall codebase structure
 - Finding key configuration files

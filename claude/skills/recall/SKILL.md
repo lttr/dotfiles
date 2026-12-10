@@ -1,7 +1,7 @@
 ---
 name: recall
 disable-model-invocation: true
-allowed-tools: Bash(git:*), Bash(fd:*), Read, Glob, Grep, Task
+allowed-tools: Bash(git:*), Bash(fd:*), Read, Glob, Grep, Agent
 description: Recall project context and resume work on a dormant repo
 argument-hint: [deep]
 ---
@@ -59,7 +59,7 @@ For each plan in `.aiwork/*/`:
 ### 5. Deep Analysis (only if `deep`)
 
 If `$ARGUMENTS` contains `deep`:
-- Use Task tool with `subagent_type=Explore` to understand:
+- Use the Agent tool with `subagent_type=Explore` to understand:
   - Project architecture and key entry points
   - Main components/modules
   - Testing setup
