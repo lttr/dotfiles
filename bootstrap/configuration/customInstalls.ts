@@ -135,10 +135,23 @@ export const vitePlus: Config = {
 export const node: Config = {
   inlineScript: {
     name: "node",
-    testScript: "vp env current | grep 24",
-    setScript: "vp env default 24 && vp env install",
+    // Tested from $HOME so a project's .node-version does not hide the default.
+    testScript: `cd ${HOME} && vp env current | grep -q "Version *26\\."`,
+    setScript: "vp env default 26 && vp env install",
+    dependsOn: vitePlus,
   },
-  dependsOn: vitePlus,
+};
+
+// npm dependencies of the Node scripts in scripts/ and claude/. Reinstalls
+// whenever pnpm-lock.yaml differs from the copy pnpm keeps of the last install.
+const dotfilesNodeDeps: Config = {
+  inlineScript: {
+    name: "dotfiles-node-deps",
+    testScript:
+      `cmp -s ${DOTFILES}/pnpm-lock.yaml ${DOTFILES}/node_modules/.pnpm/lock.yaml`,
+    setScript: `cd ${DOTFILES} && vp install --frozen-lockfile`,
+    dependsOn: node,
+  },
 };
 
 // Update: brew update
@@ -476,6 +489,7 @@ export const customInstalls: Config[] = [
   cosmicRaise,
   cursors,
   dockerEngine,
+  dotfilesNodeDeps,
   exp,
   ...ferdium,
   ffmpeg7,

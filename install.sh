@@ -13,8 +13,6 @@ $HOME/.deno/bin/deno task run --filter symlink
 sudo apt install zsh -y
 # Use configured zsh to install everyting else
 zsh -c "deno task run"
-# Install npm dependencies of the Node scripts (vp comes from bootstrap)
-(cd $HOME/dotfiles && zsh -c "vp install")
 # Use SSH for this repo from now
 cd $HOME/dotfiles
 git remote remove origin
