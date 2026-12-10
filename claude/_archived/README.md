@@ -8,3 +8,4 @@ Don't restore anything from here unless explicitly asked.
 
 - `prime-puleocss`
 - `my-code-review`
+- `pdf-to-markdown`
