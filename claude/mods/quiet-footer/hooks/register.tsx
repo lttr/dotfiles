@@ -27,11 +27,17 @@ function shortModel(model: string): string {
 
 // "opus-5.5|medium|concise"
 async function modelLine($: EngineInterface): Promise<string> {
-  const [model, effort, style] = await Promise.all([
+  const [model, globalEffort, modelSettings, style] = await Promise.all([
     $.session.model(),
     $.settings.read({ key: 'effortLevel' }),
+    $.settings.read({ key: 'modelSettings' }),
     $.settings.read({ key: 'outputStyle' }),
   ])
+  // Per-model effort (modelSettings["claude-opus-5-5"].effortLevel) wins over the global one
+  const perModel = (modelSettings as Record<string, { effortLevel?: unknown }> | undefined)?.[
+    model.replace(/\[.*\]$/, '')
+  ]?.effortLevel
+  const effort = perModel ?? globalEffort
   return [
     shortModel(model),
     typeof effort === 'string' ? effort : undefined,

@@ -12,7 +12,9 @@ const usage = (tokens?: number) => ({
 
 const session = (on: any) => {
   on('session.model', () => ({ value: 'claude-opus-5-5' }))
-  on('settings.read', () => ({ value: { effortLevel: 'medium', outputStyle: 'Concise' } }))
+  on('settings.read', () => ({
+    value: { effortLevel: 'low', modelSettings: { 'claude-opus-5-5': { effortLevel: 'medium' } }, outputStyle: 'Concise' },
+  }))
 }
 
 test('the footer shows the context size and model line in place of the mode and interrupt hints', async ($, on) => {
