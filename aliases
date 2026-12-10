@@ -233,6 +233,8 @@ alias son="cl --model sonnet"
 alias clc="cl --continue"
 alias clr="cl --resume"
 alias clf="cl --resume --fork-session"
+alias cla=claude-artifact
+alias art=claude-artifact
 alias aicp="aic && git push"
 
 

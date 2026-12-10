@@ -743,4 +743,3 @@ claude-artifact() {
     jq '.enableArtifact = true' ~/dotfiles/claude/settings.json >| $s || return
     claude --setting-sources project,local --settings $s "$@"
 }
-alias cla=claude-artifact
