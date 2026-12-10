@@ -18,7 +18,7 @@ const HOOK = join(dirname(fileURLToPath(import.meta.url)), "bash-tool-damage-con
 // The command that started all this: a trusted runner behind `timeout`, in a
 // chain of unrelated segments.
 const REAL_WORLD =
-  'cd layers/experiments && pnpm run dev:prepare >/dev/null 2>&1 && cd playground ' +
+  "cd layers/experiments && pnpm run dev:prepare >/dev/null 2>&1 && cd playground " +
   '&& timeout 300 npx vue-tsc -b --noEmit 2>&1 | grep -v "^npm warn" | head -20; ' +
   'echo "exit: ${PIPESTATUS[0]}"';
 

@@ -99,7 +99,7 @@ function checkPathPatterns(
   command: string,
   path: string,
   patterns: PatternTuple[],
-  pathType: string
+  pathType: string,
 ): { blocked: boolean; reason: string } {
   // Prevent substring matches like `/bin/` inside `/home/x/.local/bin/`:
   // require the path's first char to not be preceded by a path-name char.
@@ -107,7 +107,9 @@ function checkPathPatterns(
 
   // For irreversible deletes, point the agent at the recoverable alternative.
   const hint = (operation: string) =>
-    operation === "delete" ? ". If this deletion is intended and safe, use 'trash-put' instead (recoverable)" : "";
+    operation === "delete"
+      ? ". If this deletion is intended and safe, use 'trash-put' instead (recoverable)"
+      : "";
 
   if (isGlobPattern(path)) {
     const globRegex = globToRegex(path);
@@ -165,9 +167,8 @@ function checkPathPatterns(
  * the path-access scans use this; the dangerous-command scan sees the raw command.
  */
 function stripQuotedText(command: string): string {
-  return command.replace(
-    /(['"`])((?:\\.|(?!\1).)*)\1/gs,
-    (match, quote, body) => (/\s/.test(body) ? `${quote}${quote}` : match)
+  return command.replace(/(['"`])((?:\\.|(?!\1).)*)\1/gs, (match, quote, body) =>
+    /\s/.test(body) ? `${quote}${quote}` : match,
   );
 }
 
@@ -185,7 +186,7 @@ function unverifiedPackages(command: string, config: Config): string[] {
 
 function checkCommand(
   command: string,
-  config: Config
+  config: Config,
 ): { blocked: boolean; ask: boolean; reason: string } {
   // 1. Check against patterns from JSON. Blocks win over asks regardless of
   // where they sit in the list, so the first ask is held until every block
@@ -213,7 +214,9 @@ function checkCommand(
   const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const isAllowed = (token: string): boolean =>
     config.allowedPaths.some((ap) =>
-      isGlobPattern(ap) ? matchGlob(token, ap) || matchGlob(token.split("/").pop() || "", ap) : token.endsWith(ap)
+      isGlobPattern(ap)
+        ? matchGlob(token, ap) || matchGlob(token.split("/").pop() || "", ap)
+        : token.endsWith(ap),
     );
 
   for (const zeroPath of config.zeroAccessPaths) {
@@ -225,8 +228,16 @@ function checkCommand(
         const regex = new RegExp(`(?:^|[\\s/=])${globRegex}(?:\\s|$|[;|&"'\`])`, "i");
         if (regex.test(scanCommand)) {
           // Skip if all matching tokens are in the allowlist
-          if (commandTokens.some((t) => matchGlob(t, zeroPath) || matchGlob(t.split("/").pop() || "", zeroPath)) &&
-              commandTokens.filter((t) => matchGlob(t, zeroPath) || matchGlob(t.split("/").pop() || "", zeroPath)).every(isAllowed)) {
+          if (
+            commandTokens.some(
+              (t) => matchGlob(t, zeroPath) || matchGlob(t.split("/").pop() || "", zeroPath),
+            ) &&
+            commandTokens
+              .filter(
+                (t) => matchGlob(t, zeroPath) || matchGlob(t.split("/").pop() || "", zeroPath),
+              )
+              .every(isAllowed)
+          ) {
             continue;
           }
           return {
@@ -246,7 +257,7 @@ function checkCommand(
       const endsSlash = zeroPath.endsWith("/");
       const suffix = endsSlash ? "" : "(?:$|[/:])";
       const res = [zeroPath.replace(/^~/, homedir()), zeroPath].map(
-        (lit) => new RegExp(`(?:^|[/=:])${escapeRe(lit)}${suffix}`)
+        (lit) => new RegExp(`(?:^|[/=:])${escapeRe(lit)}${suffix}`),
       );
       const hits = commandTokens.filter((t) => res.some((re) => re.test(t)));
       if (hits.length > 0) {

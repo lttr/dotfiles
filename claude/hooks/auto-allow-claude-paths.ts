@@ -33,7 +33,9 @@ function pathIsClaudeConfig(filePath: string): boolean {
   if (!filePath) return false;
   const expanded = filePath.startsWith("~/") ? filePath.replace(/^~/, HOME) : filePath;
   const abs = resolve(expanded);
-  return ALLOWED_PREFIXES.some((prefix) => abs === prefix.replace(/\/$/, "") || abs.startsWith(prefix));
+  return ALLOWED_PREFIXES.some(
+    (prefix) => abs === prefix.replace(/\/$/, "") || abs.startsWith(prefix),
+  );
 }
 
 async function readStdin(): Promise<HookInput> {
@@ -67,7 +69,7 @@ async function main(): Promise<void> {
         hookEventName: "PermissionRequest",
         decision: { behavior: "allow" },
       },
-    })
+    }),
   );
   process.exit(0);
 }

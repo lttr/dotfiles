@@ -92,7 +92,10 @@ export function matchPath(filePath: string, pattern: string): boolean {
     }
     return false;
   } else {
-    if (normalized.startsWith(expandedPattern) || normalized === expandedPattern.replace(/\/$/, "")) {
+    if (
+      normalized.startsWith(expandedPattern) ||
+      normalized === expandedPattern.replace(/\/$/, "")
+    ) {
       return true;
     }
     return false;
@@ -132,7 +135,15 @@ export function loadConfig(callerUrl: string): Config {
 
   if (!existsSync(configPath)) {
     console.error(`Warning: Config not found at ${configPath}`);
-    return { trustedPackages: [], bashToolPatterns: [], allowedPaths: [], zeroAccessPaths: [], writeAskPaths: [], readOnlyPaths: [], noDeletePaths: [] };
+    return {
+      trustedPackages: [],
+      bashToolPatterns: [],
+      allowedPaths: [],
+      zeroAccessPaths: [],
+      writeAskPaths: [],
+      readOnlyPaths: [],
+      noDeletePaths: [],
+    };
   }
 
   const content = readFileSync(configPath, "utf-8");
@@ -247,7 +258,9 @@ function stripHeredocBodies(command: string): string {
  * which is what stops `-m "npx foo"` from reading as an invocation.
  */
 function commandSegments(command: string): string[][] {
-  return splitSegments(command).map((s) => s.split(/\s+/).filter(Boolean)).filter((toks) => toks.length > 0);
+  return splitSegments(command)
+    .map((s) => s.split(/\s+/).filter(Boolean))
+    .filter((toks) => toks.length > 0);
 }
 
 /**
@@ -292,8 +305,18 @@ interface Invocation {
 
 // Commands that can precede a real invocation without changing what it is.
 const WRAPPER_HEADS = new Set([
-  "sudo", "doas", "env", "timeout", "nice", "ionice", "xargs",
-  "command", "nohup", "setsid", "stdbuf", "time",
+  "sudo",
+  "doas",
+  "env",
+  "timeout",
+  "nice",
+  "ionice",
+  "xargs",
+  "command",
+  "nohup",
+  "setsid",
+  "stdbuf",
+  "time",
 ]);
 
 /** True once the token is a recognised package-runner head. */
@@ -307,7 +330,7 @@ function isSkippablePrefix(tok: string): boolean {
     WRAPPER_HEADS.has(tok) ||
     tok.startsWith("-") ||
     /^\d+(\.\d+)?[smhd]?$/.test(tok) || // timeout/nice numeric args
-    /^[A-Za-z_][A-Za-z0-9_]*=/.test(tok)  // env assignments
+    /^[A-Za-z_][A-Za-z0-9_]*=/.test(tok) // env assignments
   );
 }
 
@@ -369,9 +392,9 @@ export function extractPackages(command: string): string[] {
     if (!invocation) continue;
     for (let i = invocation.start; i < tokens.length; i++) {
       const tok = tokens[i];
-      if (/^&?\d*[<>]/.test(tok)) break;   // redirection (>, 2>&1, 1>f, &>) - rest is not packages
-      if (tok.startsWith("-")) continue;   // flags (and bare --)
-      if (/^[./~]/.test(tok)) continue;    // local paths
+      if (/^&?\d*[<>]/.test(tok)) break; // redirection (>, 2>&1, 1>f, &>) - rest is not packages
+      if (tok.startsWith("-")) continue; // flags (and bare --)
+      if (/^[./~]/.test(tok)) continue; // local paths
       const name = normalizePackageName(tok);
       if (!VALID_PACKAGE_RE.test(name)) continue;
       pkgs.push(name);
@@ -415,7 +438,11 @@ export function addLearnedPackages(names: string[]): string[] {
 }
 
 /** True if a package name is in config.trustedPackages or the learned allowlist. */
-export function isTrustedPackage(name: string, trustedPackages: string[], learned: Set<string>): boolean {
+export function isTrustedPackage(
+  name: string,
+  trustedPackages: string[],
+  learned: Set<string>,
+): boolean {
   if (learned.has(name)) return true;
   return trustedPackages.some((tp) => (tp.endsWith("/") ? name.startsWith(tp) : name === tp));
 }
@@ -427,7 +454,7 @@ export function isTrustedPackage(name: string, trustedPackages: string[], learne
 export function checkFilePath(
   filePath: string,
   config: Config,
-  isReadOnlyTool = false
+  isReadOnlyTool = false,
 ): { blocked: boolean; ask: boolean; reason: string } {
   // Check allowlist first - these paths are always permitted
   for (const allowedPath of config.allowedPaths) {
@@ -438,14 +465,22 @@ export function checkFilePath(
 
   for (const zeroPath of config.zeroAccessPaths) {
     if (matchPath(filePath, zeroPath)) {
-      return { blocked: true, ask: false, reason: `zero-access path ${zeroPath} (no operations allowed)` };
+      return {
+        blocked: true,
+        ask: false,
+        reason: `zero-access path ${zeroPath} (no operations allowed)`,
+      };
     }
   }
 
   if (!isReadOnlyTool) {
     for (const askPath of config.writeAskPaths) {
       if (matchPath(filePath, askPath)) {
-        return { blocked: false, ask: true, reason: `modifying protected path ${askPath} - confirm with the user` };
+        return {
+          blocked: false,
+          ask: true,
+          reason: `modifying protected path ${askPath} - confirm with the user`,
+        };
       }
     }
 
