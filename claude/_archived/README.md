@@ -10,3 +10,4 @@ Don't restore anything from here unless explicitly asked.
 - `my-code-review`
 - `pdf-to-markdown`
 - `skills-map`
+- `npm-dep-update`
