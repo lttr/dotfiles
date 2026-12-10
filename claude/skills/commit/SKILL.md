@@ -14,7 +14,7 @@ argument-hint: [commit message] [push] [all]
 
 ## Task
 
-Commit files modified by Claude (via Edit/MultiEdit/Write) in this conversation.
+Commit files modified by Claude in this conversation (with Edit, Write, or shell commands).
 
 **Arguments (`$ARGUMENTS`):**
 
