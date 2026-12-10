@@ -220,15 +220,24 @@ local vtsls = {
     "vue",
   },
   -- Use lock files as primary root markers for monorepo support
-  -- This ensures vtsls starts from the actual project root (where dependencies are installed)
-  root_dir = lsp_config.util.root_pattern(
-    "package-lock.json",
-    "yarn.lock",
-    "pnpm-lock.yaml",
-    "bun.lockb",
-    "bun.lock",
-    ".git"
-  ),
+  -- This ensures vtsls starts from the actual project root (where dependencies are installed).
+  -- Files under a deno.json are left to denols, so Deno code in a Node repo
+  -- (like dotfiles/bootstrap) gets no false "Cannot find name 'Deno'" errors.
+  root_dir = function(path)
+    if lsp_config.util.root_pattern("deno.json", "deno.jsonc")(path) then
+      return nil
+    end
+    return lsp_config.util.root_pattern(
+      "package-lock.json",
+      "yarn.lock",
+      "pnpm-lock.yaml",
+      "bun.lockb",
+      "bun.lock",
+      ".git"
+    )(path) or vim.fn.getcwd()
+  end,
+  -- nil from root_dir means "don't start" (the Deno case above)
+  conditional = true,
 }
 
 local tailwindcss = {
