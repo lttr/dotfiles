@@ -24,7 +24,7 @@ async function main(): Promise<void> {
   try {
     input = await readStdin();
   } catch (e) {
-    console.error(`Error: Invalid JSON input: ${e}`);
+    console.error(`Error: Invalid JSON input: ${String(e)}`);
     process.exit(1);
   }
 

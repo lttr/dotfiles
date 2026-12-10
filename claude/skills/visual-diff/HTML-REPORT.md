@@ -47,7 +47,7 @@ everything from `<main>` to `</main>`, then wrap it:
 
 ```bash
 SKILL_DIR=<absolute path of this skill directory>
-node "$SKILL_DIR/build.mjs" body.html --title "Visual diff: <subject>" --open
+node "$SKILL_DIR/build.ts" body.html --title "Visual diff: <subject>" --open
 ```
 
 `SKILL_DIR` is where this file lives, so use that absolute path rather than a hardcoded

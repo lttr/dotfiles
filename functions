@@ -743,3 +743,10 @@ claude-artifact() {
     jq '.enableArtifact = true' ~/dotfiles/claude/settings.json >| $s || return
     claude --setting-sources project,local --settings $s "$@"
 }
+
+# Ask Claude for a shell one-liner and put it into the prompt, ready to edit or run
+aix() {
+  local cmd
+  cmd="$(command aix "$@")" || return
+  [[ -n $cmd ]] && print -z -- "$cmd"
+}

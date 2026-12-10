@@ -2,3 +2,4 @@
 logs
 deno.lock
 claude/skills/synced/
+node_modules

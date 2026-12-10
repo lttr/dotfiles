@@ -1,4 +1,4 @@
-#!/usr/bin/env -S deno run --allow-run --allow-env --allow-read --allow-write
+#!/usr/bin/env node
 // Compare `/context` output of `claude -p` across models and setting-source variants.
 // Runs in the cwd, so project settings/CLAUDE.md of the cwd are included.
 // Deferred tools, compact buffer and free space are omitted: they don't occupy the context.
@@ -8,20 +8,47 @@
 //   --cost         also send "hi" twice per run (first call + cached repeat) and report the price (costs money)
 //   --savings      also measure what each setting in ~/.claude/settings.json saves on its own (free, /context only)
 //   --html [file]  write a stacked bar chart (default /tmp/claude-context-compare.html) and open it
-import $ from "jsr:@david/dax";
+import { readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { run } from "../lib/sh.ts";
+
+const argv = process.argv.slice(2);
+
+// stdout of `claude <args>` with stdin closed, minus its final newline; never throws on a non-zero exit
+async function claude(args: string[], stderr: "inherit" | "pipe"): Promise<string> {
+  return (await run("claude", args, { stderr })).stdout.replace(/\r?\n$/, "");
+}
 
 const models = ["opus", "fable", "sonnet"];
 const variants: Record<string, { flags: string[]; desc: string }> = {
-  "Lukas' config": { flags: [], desc: "Lukas' stricter config: user + project + local settings, with deny rules, Concise output style and trimmed skills, plus user plugins, skills and agents." },
-  'sources ""': { flags: ["--setting-sources", ""], desc: "No settings files loaded and no CLAUDE.md: the closest to stock Claude Code without any config." },
-  "sources project": { flags: ["--setting-sources", "project"], desc: "Only the shared project settings plus the CLAUDE.md files found in the project tree: what stock Claude Code loads for everyone on the project." },
-  "bare": { flags: ["--bare"], desc: "Barebones mode: skips hooks, plugins, LSP, auto-memory and CLAUDE.md, with a minimal system prompt and core tools only." },
+  "Lukas' config": {
+    flags: [],
+    desc: "Lukas' stricter config: user + project + local settings, with deny rules, Concise output style and trimmed skills, plus user plugins, skills and agents.",
+  },
+  'sources ""': {
+    flags: ["--setting-sources", ""],
+    desc: "No settings files loaded and no CLAUDE.md: the closest to stock Claude Code without any config.",
+  },
+  "sources project": {
+    flags: ["--setting-sources", "project"],
+    desc: "Only the shared project settings plus the CLAUDE.md files found in the project tree: what stock Claude Code loads for everyone on the project.",
+  },
+  bare: {
+    flags: ["--bare"],
+    desc: "Barebones mode: skips hooks, plugins, LSP, auto-memory and CLAUDE.md, with a minimal system prompt and core tools only.",
+  },
 };
 const omitted = /deferred|buffer|Free space/i;
 // Subsections whose rows are counted (e.g. number of loaded skills)
 const counted = ["Skills", "Custom Agents", "Memory Files", "MCP Tools"];
 
-type Parsed = { modelId: string; total: string; categories: Map<string, string>; counts: Map<string, number>; raw: string };
+type Parsed = {
+  modelId: string;
+  total: string;
+  categories: Map<string, string>;
+  counts: Map<string, number>;
+  raw: string;
+};
 
 function parse(raw: string): Parsed {
   const categories = new Map<string, string>();
@@ -42,7 +69,10 @@ function parse(raw: string): Parsed {
       header = false;
       continue;
     }
-    const cells = line.split("|").slice(1, -1).map((c) => c.trim());
+    const cells = line
+      .split("|")
+      .slice(1, -1)
+      .map((c) => c.trim());
     if (section.startsWith("Estimated usage")) {
       if (!omitted.test(cells[0])) categories.set(cells[0], cells[1]);
     } else if (counted.includes(section)) {
@@ -57,20 +87,40 @@ const runs = models.flatMap((model) =>
     const args = ["-p", "/context", "--model", model, ...flags];
     // A per-run nonce busts any prompt cache left over from earlier runs, so the first call is truly cold
     const nonce = `cache-bust ${crypto.randomUUID().slice(0, 8)}`;
-    const hiArgs = ["-p", "hi", "--output-format", "json", "--append-system-prompt", nonce, "--model", model, ...flags];
-    return { label: `${model} / ${variant}`, model, variant, args, hiArgs, command: shell(args), hiCommand: shell(hiArgs) };
-  })
+    const hiArgs = [
+      "-p",
+      "hi",
+      "--output-format",
+      "json",
+      "--append-system-prompt",
+      nonce,
+      "--model",
+      model,
+      ...flags,
+    ];
+    return {
+      label: `${model} / ${variant}`,
+      model,
+      variant,
+      args,
+      hiArgs,
+      command: shell(args),
+      hiCommand: shell(hiArgs),
+    };
+  }),
 );
-const results = await Promise.all(runs.map(async (r) => {
-  const raw = await $`claude ${r.args}`.stdin("null").noThrow().stderr("inheritPiped").text();
-  return { label: r.label, ...parse(raw) };
-}));
+const results = await Promise.all(
+  runs.map(async (r) => {
+    const raw = await claude(r.args, "inherit");
+    return { label: r.label, ...parse(raw) };
+  }),
+);
 
 type Call = { cost: number; input: number; cacheWrite: number; cacheRead: number; output: number };
 type Cost = { first?: Call; repeat?: Call; error?: string };
 
 async function hi(args: string[]): Promise<Call> {
-  const out = await $`claude ${args}`.stdin("null").noThrow().stderr("piped").text();
+  const out = await claude(args, "pipe");
   let j;
   try {
     j = JSON.parse(out);
@@ -79,7 +129,11 @@ async function hi(args: string[]): Promise<Call> {
   }
   if (j.is_error) {
     const msg = String(j.result);
-    throw new Error(/not logged in/i.test(msg) && args.includes("--bare") ? "--bare needs ANTHROPIC_API_KEY (ignores OAuth login)" : msg.slice(0, 80));
+    throw new Error(
+      /not logged in/i.test(msg) && args.includes("--bare")
+        ? "--bare needs ANTHROPIC_API_KEY (ignores OAuth login)"
+        : msg.slice(0, 80),
+    );
   }
   const u = j.usage;
   return {
@@ -92,15 +146,17 @@ async function hi(args: string[]): Promise<Call> {
 }
 
 // Sequential per run so the repeat can hit the cache written by the first call
-const costs: Cost[] | undefined = Deno.args.includes("--cost")
-  ? await Promise.all(runs.map(async (r) => {
-    try {
-      const first = await hi(r.hiArgs);
-      return { first, repeat: await hi(r.hiArgs) };
-    } catch (e) {
-      return { error: (e as Error).message };
-    }
-  }))
+const costs: Cost[] | undefined = argv.includes("--cost")
+  ? await Promise.all(
+      runs.map(async (r) => {
+        try {
+          const first = await hi(r.hiArgs);
+          return { first, repeat: await hi(r.hiArgs) };
+        } catch (e) {
+          return { error: (e as Error).message };
+        }
+      }),
+    )
   : undefined;
 
 // ---------- savings: one user setting at a time on top of no settings ----------
@@ -112,43 +168,56 @@ function totalTokens(p: Parsed): number {
 }
 
 async function pool<T, R>(items: T[], size: number, fn: (t: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length);
+  const out: R[] = [];
   let next = 0;
-  await Promise.all(Array.from({ length: size }, async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i]);
-    }
-  }));
+  await Promise.all(
+    Array.from({ length: size }, async () => {
+      while (next < items.length) {
+        const i = next++;
+        out[i] = await fn(items[i]);
+      }
+    }),
+  );
   return out;
 }
 
 async function measureSavings(): Promise<Saving[]> {
-  const settingsFile = `${Deno.env.get("HOME")}/.claude/settings.json`;
-  const user = JSON.parse(await Deno.readTextFile(settingsFile));
+  const settingsFile = `${homedir()}/.claude/settings.json`;
+  const user = JSON.parse(await readFile(settingsFile, "utf8"));
   const short = (v: unknown) => (typeof v === "object" ? "" : `: ${JSON.stringify(v)}`);
   const savers = [
-    ...Object.entries(user).filter(([k]) => k !== "permissions")
+    ...Object.entries(user)
+      .filter(([k]) => k !== "permissions")
       .map(([k, v]) => ({ label: k + short(v), settings: { [k]: v } })),
     // Only plain tool names remove a tool; command patterns like Bash(...) just block commands
-    ...((user.permissions?.deny ?? []) as string[]).filter((t) => !t.includes("("))
+    ...((user.permissions?.deny ?? []) as string[])
+      .filter((t) => !t.includes("("))
       .map((t) => ({ label: `deny ${t}`, settings: { permissions: { deny: [t] } } })),
   ];
   const jobs = models.flatMap((model) => [null, ...savers].map((saver) => ({ model, saver })));
   const totals = await pool(jobs, 8, async ({ model, saver }) => {
     const extra = saver ? ["--settings", JSON.stringify(saver.settings)] : [];
-    const raw = await $`claude -p /context --model ${model} --setting-sources ${""} ${extra}`.stdin("null").noThrow()
-      .stderr("piped").text();
+    const raw = await claude(
+      ["-p", "/context", "--model", model, "--setting-sources", "", ...extra],
+      "pipe",
+    );
     return totalTokens(parse(raw));
   });
-  const base = Object.fromEntries(models.map((m) => [m, totals[jobs.findIndex((j) => j.model === m && !j.saver)]]));
+  const base = Object.fromEntries(
+    models.map((m) => [m, totals[jobs.findIndex((j) => j.model === m && !j.saver)]]),
+  );
   return savers.map((saver) => ({
     label: saver.label,
-    deltas: Object.fromEntries(models.map((m) => [m, base[m] - totals[jobs.findIndex((j) => j.model === m && j.saver === saver)]])),
+    deltas: Object.fromEntries(
+      models.map((m) => [
+        m,
+        base[m] - totals[jobs.findIndex((j) => j.model === m && j.saver === saver)],
+      ]),
+    ),
   }));
 }
 
-const savings = Deno.args.includes("--savings") ? await measureSavings() : undefined;
+const savings = argv.includes("--savings") ? await measureSavings() : undefined;
 
 const categories = [...new Set(results.flatMap((r) => [...r.categories.keys()]))];
 const sections = counted.filter((s) => results.some((r) => r.counts.has(s)));
@@ -160,14 +229,33 @@ const rows = results.map((r) => [
   ...sections.map((s) => String(r.counts.get(s) ?? 0)),
 ]);
 
-const widths = header.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i].length)));
-const fmt = (r: string[]) => r.map((c, i) => (i === 0 ? c.padEnd(widths[i]) : c.padStart(widths[i]))).join("  ");
-console.log(fmt(header));
-console.log(widths.map((w) => "-".repeat(w)).join("  "));
-rows.forEach((r, i) => {
-  if (i > 0 && i % Object.keys(variants).length === 0) console.log();
-  console.log(fmt(r));
-});
+// Left-aligned label column, right-aligned values; a blank line every `group`
+// rows. Rows for which `note` returns text print as label + note and don't
+// count toward column widths.
+function printTable(
+  header: string[],
+  rows: string[][],
+  group = 0,
+  note?: (r: string[]) => string | undefined,
+) {
+  const sized = rows.filter((r) => !note?.(r));
+  const widths = header.map((h, i) => Math.max(h.length, ...sized.map((r) => r[i].length)));
+  const fmt = (r: string[]) =>
+    r
+      .map((c, i) => (i === 0 ? c.padEnd(widths[i]) : c.padStart(widths[i])))
+      .join("  ")
+      .trimEnd();
+  console.log(fmt(header));
+  console.log(widths.map((w) => "-".repeat(w)).join("  "));
+  rows.forEach((r, i) => {
+    if (group && i > 0 && i % group === 0) console.log();
+    const n = note?.(r);
+    console.log(n ? `${r[0].padEnd(widths[0])}  ${n}` : fmt(r));
+  });
+}
+
+const variantCount = Object.keys(variants).length;
+printTable(header, rows, variantCount);
 
 if (costs) {
   const usd = (c?: Call) => (c ? `$${c.cost.toFixed(4)}` : "-");
@@ -175,19 +263,15 @@ if (costs) {
   const cHeader = ['"hi" price', "1st call", "input tokens", "repeat", "input tokens"];
   const cRows = results.map((r, i) => {
     const c = costs[i];
-    return c.error ? [r.label, `n/a: ${c.error}`, "", "", ""] : [r.label, usd(c.first), tok(c.first), usd(c.repeat), tok(c.repeat)];
+    return c.error
+      ? [r.label, `n/a: ${c.error}`, "", "", ""]
+      : [r.label, usd(c.first), tok(c.first), usd(c.repeat), tok(c.repeat)];
   });
-  const w = cHeader.map((h, i) => Math.max(h.length, ...cRows.map((r) => (r[1].startsWith("n/a") ? 0 : r[i].length))));
-  const f = (r: string[]) => r.map((c, i) => (i === 0 ? c.padEnd(w[i]) : c.padStart(w[i]))).join("  ").trimEnd();
-  console.log("\n" + f(cHeader));
-  console.log(w.map((n) => "-".repeat(n)).join("  "));
-  cRows.forEach((r, i) => {
-    if (i > 0 && i % Object.keys(variants).length === 0) console.log();
-    console.log(r[1].startsWith("n/a") ? `${r[0].padEnd(w[0])}  ${r[1]}` : f(r));
-  });
+  console.log();
+  printTable(cHeader, cRows, variantCount, (r) => (r[1].startsWith("n/a") ? r[1] : undefined));
 }
 
-if (Deno.args.includes("--raw")) {
+if (argv.includes("--raw")) {
   for (const r of results) console.log(`\n===== ${r.label} =====\n${r.raw}`);
 }
 
@@ -203,16 +287,13 @@ function sum(d: Record<string, number>): number {
 if (relevantSavings) {
   const sHeader = ["Saved by setting", ...models];
   const sRows = relevantSavings.map((s) => [s.label, ...models.map((m) => String(s.deltas[m]))]);
-  const w = sHeader.map((h, i) => Math.max(h.length, ...sRows.map((r) => r[i].length)));
-  const f = (r: string[]) => r.map((c, i) => (i === 0 ? c.padEnd(w[i]) : c.padStart(w[i]))).join("  ");
-  console.log("\n" + f(sHeader));
-  console.log(w.map((n) => "-".repeat(n)).join("  "));
-  sRows.forEach((r) => console.log(f(r)));
+  console.log();
+  printTable(sHeader, sRows);
 }
 
-const htmlIdx = Deno.args.indexOf("--html");
+const htmlIdx = argv.indexOf("--html");
 if (htmlIdx !== -1) {
-  const next = Deno.args[htmlIdx + 1];
+  const next = argv[htmlIdx + 1];
   const file = next && !next.startsWith("--") ? next : "/tmp/claude-context-compare.html";
   const data = runs.map((r, i) => ({
     model: r.model,
@@ -223,9 +304,9 @@ if (htmlIdx !== -1) {
     cost: costs?.[i],
     categories: Object.fromEntries([...results[i].categories].map(([k, v]) => [k, toTokens(v)])),
   }));
-  await Deno.writeTextFile(file, renderHtml(data, variants, relevantSavings));
+  await writeFile(file, renderHtml(data, variants, relevantSavings));
   console.log(`\nChart: ${file}`);
-  await $`xdg-open ${file}`.noThrow().quiet();
+  await run("xdg-open", [file], { stderr: "pipe" }).catch(() => undefined);
 }
 
 function toTokens(s: string): number {
@@ -238,10 +319,27 @@ function shell(args: string[]): string {
   return ["claude", ...args].map((a) => (/^[\w./-]+$/.test(a) ? a : `"${a}"`)).join(" ");
 }
 
-type Row = { model: string; modelId: string; variant: string; command: string; hiCommand: string; cost?: Cost; categories: Record<string, number> };
+type Row = {
+  model: string;
+  modelId: string;
+  variant: string;
+  command: string;
+  hiCommand: string;
+  cost?: Cost;
+  categories: Record<string, number>;
+};
 
-function renderHtml(data: Row[], variantInfo: typeof variants, savings: Saving[] | undefined): string {
-  const json = JSON.stringify({ data, variantInfo, savings, date: new Date().toISOString().slice(0, 10) }).replace(/</g, "\\u003c");
+function renderHtml(
+  data: Row[],
+  variantInfo: typeof variants,
+  savings: Saving[] | undefined,
+): string {
+  const json = JSON.stringify({
+    data,
+    variantInfo,
+    savings,
+    date: new Date().toISOString().slice(0, 10),
+  }).replace(/</g, "\\u003c");
   return `<!doctype html>
 <html lang="en">
 <head>

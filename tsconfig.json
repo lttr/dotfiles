@@ -1,0 +1,1 @@
+{ "extends": ["@tsconfig/node26", "@tsconfig/node-ts"] }

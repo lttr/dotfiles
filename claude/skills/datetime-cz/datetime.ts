@@ -1,14 +1,8 @@
-#!/usr/bin/env -S deno run --no-lock --allow-env
-
-import { Temporal } from "npm:temporal-polyfill@0.2.5";
+#!/usr/bin/env -S VP_NODE_VERSION=26 node
 
 const DEFAULT_TZ = "Europe/Prague";
-const WEEKDAYS_CZ = [
-  "pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle",
-] as const;
-const WD_NUM: Record<string, number> = Object.fromEntries(
-  WEEKDAYS_CZ.map((w, i) => [w, i + 1]),
-);
+const WEEKDAYS_CZ = ["pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle"] as const;
+const WD_NUM: Record<string, number> = Object.fromEntries(WEEKDAYS_CZ.map((w, i) => [w, i + 1]));
 
 const FIXED_HOLIDAYS = [
   { m: 1, d: 1, name: "Nový rok / Den obnovy samostatného českého státu" },
@@ -64,9 +58,15 @@ const hasTime = (s: string) => /T\d/.test(s);
 
 function durObj(d: Temporal.Duration) {
   return {
-    years: d.years, months: d.months, weeks: d.weeks, days: d.days,
-    hours: d.hours, minutes: d.minutes, seconds: d.seconds,
-    sign: d.sign, iso: d.toString(),
+    years: d.years,
+    months: d.months,
+    weeks: d.weeks,
+    days: d.days,
+    hours: d.hours,
+    minutes: d.minutes,
+    seconds: d.seconds,
+    sign: d.sign,
+    iso: d.toString(),
   };
 }
 
@@ -79,8 +79,12 @@ function nowCmd(tz = DEFAULT_TZ) {
     datetime: z.toPlainDateTime().toString({ smallestUnit: "second" }),
     day_of_week: z.dayOfWeek,
     weekday_cz: WEEKDAYS_CZ[z.dayOfWeek - 1],
-    year: z.year, month: z.month, day: z.day,
-    hour: z.hour, minute: z.minute, second: z.second,
+    year: z.year,
+    month: z.month,
+    day: z.day,
+    hour: z.hour,
+    minute: z.minute,
+    second: z.second,
     timezone: tz,
   };
 }
@@ -98,8 +102,10 @@ function addCmd(date: string, durationJson: string) {
 }
 
 const LARGEST_UNITS = ["years", "months", "weeks", "days", "hours", "minutes", "seconds"] as const;
-type LargestUnit = typeof LARGEST_UNITS[number];
-const TIME_UNITS = new Set<LargestUnit>(["hours", "minutes", "seconds"]);
+type LargestUnit = (typeof LARGEST_UNITS)[number];
+const TIME = ["hours", "minutes", "seconds"] as const;
+type DateUnit = Exclude<LargestUnit, (typeof TIME)[number]>;
+const TIME_UNITS = new Set<LargestUnit>(TIME);
 
 function parseLargest(arg: string | undefined): LargestUnit {
   const v = (arg ?? "days") as LargestUnit;
@@ -117,11 +123,11 @@ function diffCmd(from: string, to: string, largestArg?: string) {
     const b = hasTime(to)
       ? Temporal.PlainDateTime.from(to)
       : Temporal.PlainDate.from(to).toPlainDateTime();
-    return durObj(a.until(b, { largestUnit: largest as Temporal.DateTimeUnit }));
+    return durObj(a.until(b, { largestUnit: largest }));
   }
   const a = Temporal.PlainDate.from(from);
   const b = Temporal.PlainDate.from(to);
-  return durObj(a.until(b, { largestUnit: largest as Temporal.DateUnit }));
+  return durObj(a.until(b, { largestUnit: largest as DateUnit }));
 }
 
 function periodCmd(date: string, period: string, position: string) {
@@ -131,25 +137,23 @@ function periodCmd(date: string, period: string, position: string) {
     : Temporal.PlainDate.from(date);
   let result: Temporal.PlainDate;
   switch (period) {
-    case "day": result = base; break;
+    case "day":
+      result = base;
+      break;
     case "week": {
       const off = base.dayOfWeek - 1;
-      result = position === "start"
-        ? base.subtract({ days: off })
-        : base.add({ days: 6 - off });
+      result = position === "start" ? base.subtract({ days: off }) : base.add({ days: 6 - off });
       break;
     }
     case "month":
-      result = position === "start"
-        ? base.with({ day: 1 })
-        : base.with({ day: base.daysInMonth });
+      result = position === "start" ? base.with({ day: 1 }) : base.with({ day: base.daysInMonth });
       break;
     case "year":
-      result = position === "start"
-        ? base.with({ month: 1, day: 1 })
-        : base.with({ month: 12, day: 31 });
+      result =
+        position === "start" ? base.with({ month: 1, day: 1 }) : base.with({ month: 12, day: 31 });
       break;
-    default: throw new Error(`bad period: ${period}`);
+    default:
+      throw new Error(`bad period: ${period}`);
   }
   if (wantTime) {
     return { result: result.toString() + (position === "start" ? "T00:00:00" : "T23:59:59") };
@@ -158,15 +162,11 @@ function periodCmd(date: string, period: string, position: string) {
 }
 
 function nextWeekdayCmd(weekdayArg: string, fromArg?: string, inclusiveArg?: string) {
-  const target = /^\d+$/.test(weekdayArg)
-    ? parseInt(weekdayArg, 10)
-    : WD_NUM[weekdayArg];
+  const target = /^\d+$/.test(weekdayArg) ? parseInt(weekdayArg, 10) : WD_NUM[weekdayArg];
   if (!target || target < 1 || target > 7) {
     throw new Error(`bad weekday: ${weekdayArg}`);
   }
-  const start = fromArg
-    ? Temporal.PlainDate.from(fromArg)
-    : Temporal.Now.plainDateISO(DEFAULT_TZ);
+  const start = fromArg ? Temporal.PlainDate.from(fromArg) : Temporal.Now.plainDateISO(DEFAULT_TZ);
   const inclusive = inclusiveArg === "true" || inclusiveArg === "1";
   let diff = (target - start.dayOfWeek + 7) % 7;
   if (diff === 0 && !inclusive) diff = 7;
@@ -186,7 +186,10 @@ function dstCmd(year: number, tz = DEFAULT_TZ) {
     for (let d = 1; d <= ym.daysInMonth; d++) {
       const day = Temporal.PlainDate.from({ year, month: m, day: d });
       const t0 = day.toZonedDateTime({ timeZone: tz }).startOfDay().epochMilliseconds;
-      const t1 = day.add({ days: 1 }).toZonedDateTime({ timeZone: tz }).startOfDay().epochMilliseconds;
+      const t1 = day
+        .add({ days: 1 })
+        .toZonedDateTime({ timeZone: tz })
+        .startOfDay().epochMilliseconds;
       const hours = (t1 - t0) / 3_600_000;
       if (hours === 24) continue;
       transitions.push({
@@ -219,7 +222,9 @@ function workingDaysCmd(from: string, to: string, list = false) {
   const a = Temporal.PlainDate.from(from);
   const b = Temporal.PlainDate.from(to);
   const [start, end] = Temporal.PlainDate.compare(a, b) <= 0 ? [a, b] : [b, a];
-  let total = 0, working = 0, weekend = 0;
+  let total = 0,
+    working = 0,
+    weekend = 0;
   const holidays: { date: string; name: string }[] = [];
   const dates: string[] = [];
   for (let cur = start; Temporal.PlainDate.compare(cur, end) <= 0; cur = cur.add({ days: 1 })) {
@@ -234,9 +239,14 @@ function workingDaysCmd(from: string, to: string, list = false) {
     }
   }
   return {
-    from: start.toString(), to: end.toString(), inclusive: true,
-    total_days: total, working_days: working, weekend_days: weekend,
-    holiday_days_on_weekday: holidays.length, holidays,
+    from: start.toString(),
+    to: end.toString(),
+    inclusive: true,
+    total_days: total,
+    working_days: working,
+    weekend_days: weekend,
+    holiday_days_on_weekday: holidays.length,
+    holidays,
     ...(list ? { dates } : {}),
   };
 }
@@ -267,7 +277,8 @@ function parseDurationToSeconds(s: string): number {
   }
   let secs = 0;
   let matched = false;
-  const re = /(-?\d+(?:\.\d+)?)\s*(hours|hour|hrs|hr|h|minutes|minute|mins|min|m|seconds|second|secs|sec|s)/gi;
+  const re =
+    /(-?\d+(?:\.\d+)?)\s*(hours|hour|hrs|hr|h|minutes|minute|mins|min|m|seconds|second|secs|sec|s)/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(trimmed)) !== null) {
     matched = true;
@@ -306,25 +317,28 @@ function holidaysYearCmd(year: number) {
   };
 }
 
+const COMMANDS: Record<string, (a: string[]) => unknown> = {
+  now: (a) => nowCmd(a[0]),
+  add: (a) => addCmd(a[0], a[1]),
+  diff: (a) => diffCmd(a[0], a[1], a[2]),
+  period: (a) => periodCmd(a[0], a[1], a[2]),
+  "next-weekday": (a) => nextWeekdayCmd(a[0], a[1], a[2]),
+  dst: (a) => dstCmd(parseInt(a[0], 10), a[1]),
+  "is-working-day": (a) => isWorkingDayCmd(a[0]),
+  "working-days": (a) => workingDaysCmd(a[0], a[1], a.includes("--list")),
+  holidays: (a) => holidaysRangeCmd(a[0], a[1]),
+  "holidays-year": (a) => holidaysYearCmd(parseInt(a[0], 10)),
+  sum: sumCmd,
+};
+
 function main() {
-  const [cmd, ...args] = Deno.args;
-  let out: unknown;
-  switch (cmd) {
-    case "now": out = nowCmd(args[0]); break;
-    case "add": out = addCmd(args[0], args[1]); break;
-    case "diff": out = diffCmd(args[0], args[1], args[2]); break;
-    case "period": out = periodCmd(args[0], args[1], args[2]); break;
-    case "next-weekday": out = nextWeekdayCmd(args[0], args[1], args[2]); break;
-    case "dst": out = dstCmd(parseInt(args[0], 10), args[1]); break;
-    case "is-working-day": out = isWorkingDayCmd(args[0]); break;
-    case "working-days": out = workingDaysCmd(args[0], args[1], args.includes("--list")); break;
-    case "holidays": out = holidaysRangeCmd(args[0], args[1]); break;
-    case "holidays-year": out = holidaysYearCmd(parseInt(args[0], 10)); break;
-    case "sum": out = sumCmd(args); break;
-    default:
-      console.error(`unknown command: ${cmd}\nrun without args for usage`);
-      Deno.exit(1);
+  const [cmd, ...args] = process.argv.slice(2);
+  const fn = Object.hasOwn(COMMANDS, cmd) ? COMMANDS[cmd] : undefined;
+  if (!fn) {
+    console.error(`unknown command: ${cmd}\nrun without args for usage`);
+    process.exit(1);
   }
+  const out = fn(args);
   console.log(JSON.stringify(out, null, 2));
 }
 
@@ -332,5 +346,5 @@ try {
   main();
 } catch (e) {
   console.error((e as Error).message);
-  Deno.exit(1);
+  process.exit(1);
 }

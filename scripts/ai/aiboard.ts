@@ -1,36 +1,57 @@
-#!/usr/bin/env -S deno run --allow-run --allow-env --allow-read --allow-net
+#!/usr/bin/env node
 // Live dashboard for .aiwork implementation sessions: kanban board of tickets
 // plus the implementation-notes log, self-updating via file watcher + SSE.
 //
 // Usage: aiboard [project-dir ...] [--port 4517] [--no-open]
 // Default project dir is the cwd. Each dir must contain an .aiwork/ folder.
-import $ from "jsr:@david/dax";
-import { marked } from "npm:marked@15";
+import { readdirSync, statSync } from "node:fs";
+import { readdir, readFile, stat, watch as fsWatch } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { ServerResponse } from "node:http";
+import { basename, dirname, join, resolve } from "node:path";
+import { parseArgs, styleText } from "node:util";
+import { run } from "../lib/sh.ts";
 
 // ---------- CLI ----------
 
-const args = [...Deno.args];
-let port = 4517;
-let open = true;
-const roots: string[] = [];
-for (let i = 0; i < args.length; i++) {
-  if (args[i] === "--port") port = Number(args[++i]);
-  else if (args[i] === "--no-open") open = false;
-  else if (args[i] === "--help" || args[i] === "-h") {
-    $.log("Usage: aiboard [project-dir ...] [--port N] [--no-open]");
-    Deno.exit(0);
-  } else roots.push(args[i]);
+// dax-style log lines on stderr: first word emphasized, or the whole line dimmed
+const logStep = (color: "green" | "yellow", msg: string) => {
+  const i = msg.indexOf(" ");
+  const word = i === -1 ? msg : msg.slice(0, i);
+  console.error(
+    styleText(["bold", color], word, { stream: process.stderr }) + msg.slice(word.length),
+  );
+};
+const logLight = (msg: string) => console.error(styleText("gray", msg, { stream: process.stderr }));
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    port: { type: "string", default: "4517" },
+    "no-open": { type: "boolean" },
+    help: { type: "boolean", short: "h" },
+  },
+});
+if (values.help) {
+  console.error("Usage: aiboard [project-dir ...] [--port N] [--no-open]");
+  process.exit(0);
 }
-if (roots.length === 0) roots.push(Deno.cwd());
+const port = Number(values.port);
+const open = !values["no-open"];
+const roots = positionals.length ? positionals : [process.cwd()];
+
+const isDir = (p: string) => statSync(p, { throwIfNoEntry: false })?.isDirectory() ?? false;
+const isFile = (p: string) => statSync(p, { throwIfNoEntry: false })?.isFile() ?? false;
+const mtimeOf = async (p: string) => (await stat(p).catch(() => undefined))?.mtime.getTime() ?? 0;
 
 const projects = roots.map((r) => {
-  const root = $.path(r).resolve();
-  return { root, aiwork: root.join(".aiwork") };
+  const root = resolve(r);
+  return { root, aiwork: join(root, ".aiwork") };
 });
 
 for (const p of projects) {
-  if (!p.aiwork.isDirSync()) {
-    $.logWarn(`${p.root}: no .aiwork/ folder (will appear once created)`);
+  if (!isDir(p.aiwork)) {
+    logStep("yellow", `${p.root}: no .aiwork/ folder (will appear once created)`);
   }
 }
 
@@ -63,7 +84,7 @@ interface TaskFolder {
   name: string;
   docs: string[]; // top-level .md/.html artifacts, servable via /f/
   tickets: Ticket[];
-  notes: string | null; // pre-rendered HTML of the notes tail
+  notes: string | null; // markdown of the notes tail, rendered in the browser
   notesFile: string | null;
   hasReview: boolean;
   mtime: number;
@@ -88,17 +109,10 @@ interface Project {
 }
 
 const escHtml = (s: string) =>
-  s.replace(/[&<>"]/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
-
-// GFM markdown via marked; HTML comments render as muted asides
-const renderer = new marked.Renderer();
-renderer.html = ({ text }: { text: string }) => {
-  const m = text.trim().match(/^<!--([\s\S]*?)-->$/);
-  return m ? `<div class="md-comment">${escHtml(m[1].trim())}</div>` : text;
-};
-marked.use({ renderer, gfm: true, breaks: true });
-const mdToHtml = (src: string) => marked.parse(src, { async: false }) as string;
+  s.replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string,
+  );
 
 function parseFrontmatter(text: string): Record<string, string> {
   const m = text.match(/^---\n([\s\S]*?)\n---/);
@@ -194,7 +208,7 @@ function rollupState(states: DocState[]): DocState {
 
 // areas.md sections: "## 02 — Auth layer" then
 // "**Status:** in-progress → `../2026-08-28_auth-layer/`".
-function parseAreas(text: string, aiwork: ReturnType<typeof $.path>): Area[] {
+function parseAreas(text: string, aiwork: string): Area[] {
   const out: Area[] = [];
   for (const sec of text.split(/^##\s+/m).slice(1)) {
     const heading = sec.split("\n")[0].trim();
@@ -203,12 +217,14 @@ function parseAreas(text: string, aiwork: ReturnType<typeof $.path>): Area[] {
     const status = line.replace(/[→`].*$/, "").trim();
     const target = line.match(/`([^`]+)`/)?.[1] ?? null;
     const folder = target
-      ? target.replace(/^\.\.\//, "").replace(/\/$/, "").split("/")[0]
+      ? target
+          .replace(/^\.\.\//, "")
+          .replace(/\/$/, "")
+          .split("/")[0]
       : null;
     let doc: string | null = null;
     if (folder) {
-      doc = ["spec.md", "plan.md", "areas.md"]
-        .find((n) => aiwork.join(folder, n).isFileSync()) ?? null;
+      doc = ["spec.md", "plan.md", "areas.md"].find((n) => isFile(join(aiwork, folder, n))) ?? null;
     }
     out.push({
       num,
@@ -222,54 +238,60 @@ function parseAreas(text: string, aiwork: ReturnType<typeof $.path>): Area[] {
   return out;
 }
 
-async function scanTask(dir: ReturnType<typeof $.path>): Promise<TaskFolder> {
-  let mtime = (await dir.stat())?.mtime?.getTime() ?? 0;
-  const tickets: Ticket[] = [];
-  const ticketsDir = dir.join("tickets");
-  if (ticketsDir.isDirSync()) {
-    for await (const e of Deno.readDir(ticketsDir.toString())) {
-      if (!e.isFile || !e.name.endsWith(".md")) continue;
-      const path = ticketsDir.join(e.name);
-      const text = await path.readText();
-      const fm = parseFrontmatter(text);
-      const heading = text.match(/^# (.+)$/m)?.[1] ?? e.name.replace(/\.md$/, "");
-      tickets.push({
-        file: e.name,
-        num: e.name.match(/^(\d+)/)?.[1] ?? "",
-        title: heading.replace(/^\d+\s*[—-]\s*/, ""),
-        status: fm.status || "ready",
-        blockedBy: (fm.blocked_by?.match(/[\w-]+/g) ?? []),
-        blocked: false,
-        criteriaDone: (text.match(/^- \[x\]/gim) ?? []).length,
-        criteriaTotal: (text.match(/^- \[[ x]\]/gim) ?? []).length,
-        verified: fmList(fm.verified),
-      });
-      mtime = Math.max(mtime, (await path.stat())?.mtime?.getTime() ?? 0);
-    }
-  }
+async function scanTask(dir: string): Promise<TaskFolder> {
+  const ticketsDir = join(dir, "tickets");
+  const ticketFiles = isDir(ticketsDir)
+    ? (await readdir(ticketsDir, { withFileTypes: true }))
+        .filter((e) => e.isFile() && e.name.endsWith(".md"))
+        .map((e) => e.name)
+    : [];
+  const [dirMtime, scanned] = await Promise.all([
+    mtimeOf(dir),
+    Promise.all(
+      ticketFiles.map(async (name) => {
+        const path = join(ticketsDir, name);
+        const [text, mtime] = await Promise.all([readFile(path, "utf8"), mtimeOf(path)]);
+        const fm = parseFrontmatter(text);
+        const heading = text.match(/^# (.+)$/m)?.[1] ?? name.replace(/\.md$/, "");
+        const ticket: Ticket = {
+          file: name,
+          num: name.match(/^(\d+)/)?.[1] ?? "",
+          title: heading.replace(/^\d+\s*[—-]\s*/, ""),
+          status: fm.status || "ready",
+          blockedBy: fm.blocked_by?.match(/[\w-]+/g) ?? [],
+          blocked: false,
+          criteriaDone: (text.match(/^- \[x\]/gim) ?? []).length,
+          criteriaTotal: (text.match(/^- \[[ x]\]/gim) ?? []).length,
+          verified: fmList(fm.verified),
+        };
+        return { ticket, mtime };
+      }),
+    ),
+  ]);
+  let mtime = Math.max(dirMtime, ...scanned.map((s) => s.mtime));
+  const tickets = scanned.map((s) => s.ticket);
   tickets.sort((a, b) => a.file.localeCompare(b.file));
   const byNum = new Map(tickets.map((t) => [t.num, t]));
   for (const t of tickets) {
-    t.blocked = t.status === "ready" &&
-      t.blockedBy.some((n) => byNum.get(n)?.status !== "done");
+    t.blocked = t.status === "ready" && t.blockedBy.some((n) => byNum.get(n)?.status !== "done");
   }
 
   let notes: string | null = null;
   let notesFile: string | null = null;
   for (const name of ["implementation-notes.md", "notes.md"]) {
-    const f = dir.join(name);
-    if (f.isFileSync()) {
-      notes = await f.readText();
+    const f = join(dir, name);
+    if (isFile(f)) {
+      notes = await readFile(f, "utf8");
       notesFile = name;
-      mtime = Math.max(mtime, (await f.stat())?.mtime?.getTime() ?? 0);
+      mtime = Math.max(mtime, await mtimeOf(f));
       break;
     }
   }
 
-  const entries = [...Deno.readDirSync(dir.toString())];
+  const entries = readdirSync(dir, { withFileTypes: true });
   const hasReview = entries.some((e) => /^review(_\d+)?\.md$/.test(e.name));
   const docs = entries
-    .filter((e) => e.isFile && /\.(md|html)$/.test(e.name))
+    .filter((e) => e.isFile() && /\.(md|html)$/.test(e.name))
     .map((e) => e.name)
     .sort();
 
@@ -281,12 +303,13 @@ async function scanTask(dir: ReturnType<typeof $.path>): Promise<TaskFolder> {
   let docCriteriaDone = 0;
   let docCriteriaTotal = 0;
   let areas: Area[] = [];
-  const docRank = (n: string) =>
-    n === "spec.md" ? 0 : /^plan/.test(n) ? 1 : 2;
-  for (const name of docs.filter((d) => d.endsWith(".md")).sort(
-    (a, b) => docRank(a) - docRank(b) || a.localeCompare(b),
-  )) {
-    const text = await dir.join(name).readText();
+  const docRank = (n: string) => (n === "spec.md" ? 0 : n.startsWith("plan") ? 1 : 2);
+  const mdDocs = docs
+    .filter((d) => d.endsWith(".md"))
+    .sort((a, b) => docRank(a) - docRank(b) || a.localeCompare(b));
+  const mdTexts = await Promise.all(mdDocs.map((name) => readFile(join(dir, name), "utf8")));
+  for (const [i, name] of mdDocs.entries()) {
+    const text = mdTexts[i];
     const fm = parseFrontmatter(text);
     docStatus ??= fm.status || null;
     blockedReason ??= fm.blocked_by || fm.blocked_reason || null;
@@ -295,63 +318,75 @@ async function scanTask(dir: ReturnType<typeof $.path>): Promise<TaskFolder> {
     docCriteriaTotal += (text.match(/^- \[[ x]\]/gim) ?? []).length;
     // areas.md is what makes a folder an epic: an index of areas, each of
     // which becomes its own task folder later.
-    if (name === "areas.md") areas = parseAreas(text, dir.parentOrThrow());
+    if (name === "areas.md") areas = parseAreas(text, dirname(dir));
   }
 
   const planned = tickets.length > 0;
-  const running = tickets.some((t) => t.status === "in-progress") ||
-    Date.now() - mtime < 15 * 60 * 1000;
+  const running =
+    tickets.some((t) => t.status === "in-progress") || Date.now() - mtime < 15 * 60 * 1000;
   // Tickets are hard evidence; frontmatter only fills in what they can't say —
   // that a task was abandoned, that the human accepted it, or (with no tickets
   // at all) anything whatsoever.
   const fromDoc = docState(docStatus);
   // An epic carries no work of its own; its areas say where it stands, unless
   // the index itself was given a status.
-  let state = planned && fromDoc !== "abandoned"
-    ? ticketState(tickets)
-    : areas.length && fromDoc === "unknown"
-    ? rollupState(areas.map((a) => a.state))
-    : fromDoc;
+  let state =
+    planned && fromDoc !== "abandoned"
+      ? ticketState(tickets)
+      : areas.length && fromDoc === "unknown"
+        ? rollupState(areas.map((a) => a.state))
+        : fromDoc;
   // Tickets and areas only ever reach `agent-done`; accepting the work is the
   // human's call, and the frontmatter is where they make it.
   if (state === "agent-done" && fromDoc === "done") state = "done";
   // A task nobody is working on shows as a row, not a board — no notes needed.
   const expanded = running || (planned && state !== "done");
   if (!expanded) notes = null;
-  else if (notes) notes = mdToHtml(notes.split("\n").slice(-150).join("\n"));
+  else if (notes) notes = notes.split("\n").slice(-150).join("\n");
 
   return {
-    name: dir.basename(), docs, tickets, notes, notesFile, hasReview, mtime,
-    running, expanded, planned, docStatus, state,
-    blockedReason, docCriteriaDone, docCriteriaTotal, docVerified, areas,
+    name: basename(dir),
+    docs,
+    tickets,
+    notes,
+    notesFile,
+    hasReview,
+    mtime,
+    running,
+    expanded,
+    planned,
+    docStatus,
+    state,
+    blockedReason,
+    docCriteriaDone,
+    docCriteriaTotal,
+    docVerified,
+    areas,
   };
 }
 
 async function scan(): Promise<Project[]> {
-  const out: Project[] = [];
-  for (const p of projects) {
-    const tasks: TaskFolder[] = [];
-    if (p.aiwork.isDirSync()) {
-      for await (const e of Deno.readDir(p.aiwork.toString())) {
-        if (e.isDirectory) tasks.push(await scanTask(p.aiwork.join(e.name)));
-      }
-    }
-    tasks.sort((a, b) => b.mtime - a.mtime);
-    out.push({ root: p.root.toString(), name: p.root.basename(), tasks });
-  }
-  return out;
+  return Promise.all(
+    projects.map(async (p) => {
+      const entries = isDir(p.aiwork) ? await readdir(p.aiwork, { withFileTypes: true }) : [];
+      const tasks = await Promise.all(
+        entries.filter((e) => e.isDirectory()).map((e) => scanTask(join(p.aiwork, e.name))),
+      );
+      tasks.sort((a, b) => b.mtime - a.mtime);
+      return { root: p.root, name: basename(p.root), tasks };
+    }),
+  );
 }
 
 // ---------- Watcher + SSE ----------
 
-const clients = new Set<ReadableStreamDefaultController<Uint8Array>>();
-const enc = new TextEncoder();
+const clients = new Set<ServerResponse>();
 
 async function broadcast() {
   const payload = `data: ${JSON.stringify(await scan())}\n\n`;
   for (const c of clients) {
     try {
-      c.enqueue(enc.encode(payload));
+      c.write(payload);
     } catch {
       clients.delete(c);
     }
@@ -360,9 +395,9 @@ async function broadcast() {
 
 let debounce: ReturnType<typeof setTimeout> | undefined;
 function watch(dir: string) {
-  (async () => {
+  void (async () => {
     try {
-      for await (const _ of Deno.watchFs(dir, { recursive: true })) {
+      for await (const _ of fsWatch(dir, { recursive: true })) {
         clearTimeout(debounce);
         debounce = setTimeout(broadcast, 250);
       }
@@ -373,34 +408,32 @@ function watch(dir: string) {
 }
 
 const watched = new Set<string>();
-setInterval(() => {
-  // pick up .aiwork folders created after startup
+// Watch every .aiwork folder that exists; polled to pick up ones created later.
+function pickUpNew(notify: boolean) {
   for (const p of projects) {
-    const d = p.aiwork.toString();
-    if (!watched.has(d) && p.aiwork.isDirSync()) {
-      watched.add(d);
-      watch(d);
-      broadcast();
+    if (!watched.has(p.aiwork) && isDir(p.aiwork)) {
+      watched.add(p.aiwork);
+      watch(p.aiwork);
+      if (notify) void broadcast();
     }
   }
-}, 3000);
-for (const p of projects) {
-  if (p.aiwork.isDirSync()) {
-    watched.add(p.aiwork.toString());
-    watch(p.aiwork.toString());
-  }
 }
+pickUpNew(false);
+setInterval(() => pickUpNew(true), 3000);
 
 // ---------- Server ----------
 
 // frontmatter block -> key/value rows (unparseable lines shown verbatim)
 function fmToHtml(yaml: string): string {
-  const rows = yaml.split("\n").filter((l) => l.trim()).map((line) => {
-    const kv = line.match(/^(\w[\w-]*):\s*(.*)$/);
-    return kv
-      ? `<div class="fm-row"><span class="fm-key">${escHtml(kv[1])}</span><span>${escHtml(kv[2])}</span></div>`
-      : `<div class="fm-row">${escHtml(line)}</div>`;
-  });
+  const rows = yaml
+    .split("\n")
+    .filter((l) => l.trim())
+    .map((line) => {
+      const kv = line.match(/^(\w[\w-]*):\s*(.*)$/);
+      return kv
+        ? `<div class="fm-row"><span class="fm-key">${escHtml(kv[1])}</span><span>${escHtml(kv[2])}</span></div>`
+        : `<div class="fm-row">${escHtml(line)}</div>`;
+    });
   return `<div class="frontmatter">${rows.join("")}</div>`;
 }
 
@@ -464,7 +497,41 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   for (const box of document.querySelectorAll(".mermaid.zoom")) box.classList.remove("zoom");
 });
-<\/script>`;
+</script>`;
+
+// marked can't be a dependency, so the browser renders markdown, loading marked
+// from the CDN the same way it loads mermaid.
+const markedScript = `<script>
+// HTML escaper shared by every page script; GFM markdown via marked, with
+// HTML comments rendered as muted asides
+const esc = (s) => s.replace(/[&<>"]/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const mdLib = import("https://cdn.jsdelivr.net/npm/marked@15/lib/marked.esm.js")
+  .then(({ marked }) => {
+    const renderer = new marked.Renderer();
+    renderer.html = ({ text }) => {
+      const m = text.trim().match(/^<!--([\\s\\S]*?)-->$/);
+      return m ? '<div class="md-comment">' + esc(m[1].trim()) + "</div>" : text;
+    };
+    marked.use({ renderer, gfm: true, breaks: true });
+    return marked;
+  })
+  .catch(() => null); // offline: show the markdown source as plain text
+const mdToHtml = (lib, src) =>
+  lib ? lib.parse(src, { async: false }) : "<pre>" + esc(src) + "</pre>";
+</script>`;
+
+// A markdown document for docPage: the source travels as JSON and is rendered
+// in the browser once marked has loaded.
+const mdBody = (src: string) => `<div id="md-body"></div>
+<script type="application/json" id="md-src">${JSON.stringify(src).replace(/</g, "\\u003c")}</script>
+<script>
+mdLib.then((lib) => {
+  document.getElementById("md-body").innerHTML =
+    mdToHtml(lib, JSON.parse(document.getElementById("md-src").textContent));
+  drawMermaid();
+});
+</script>`;
 
 const docPage = (title: string, body: string) => `<!doctype html>
 <html lang="en">
@@ -522,6 +589,7 @@ const docPage = (title: string, body: string) => `<!doctype html>
   .fm-key { color: var(--ink-2); min-width: 90px; }
 ${mermaidStyles}
 </style>
+${markedScript}
 ${mermaidScript}
 </head>
 <body><div class="file">${escHtml(title)}</div>
@@ -665,11 +733,9 @@ ${mermaidStyles}
   <label class="toggle"><input type="checkbox" id="chrono"> newest first</label>
 </header>
 <main id="main"><p class="empty">Loading…</p></main>
+${markedScript}
 ${mermaidScript}
 <script>
-const esc = (s) => s.replace(/[&<>"]/g, (c) =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-
 const COLS = [
   ["blocked", "Blocked"], ["ready", "Ready"],
   ["in-progress", "In progress"], ["done", "Done"],
@@ -775,7 +841,7 @@ function stateBadge(t, withLabel) {
 // other row, running included, so a long board can be folded out of the way.
 function taskCard(task) {
   const notes = task.notes
-    ? \`<div class="notes"><h3 class="nt"><a href="\${href(task, task.notesFile)}" target="_blank">\${esc(task.notesFile)}</a></h3>\${task.notes}</div>\`
+    ? \`<div class="notes"><h3 class="nt"><a href="\${href(task, task.notesFile)}" target="_blank">\${esc(task.notesFile)}</a></h3>\${mdToHtml(md, task.notes)}</div>\`
     : '<div class="notes"><h3 class="nt">notes</h3><p class="empty">No notes yet.</p></div>';
   const done = task.tickets.filter((t) => t.status === "done").length;
   const head = \`<span class="proj">\${esc(task.proj)} /</span>
@@ -897,7 +963,12 @@ function render(projects) {
 }
 
 let lastData = [];
-const draw = (data) => render(lastData = data);
+let md = null;
+// notes arrive as markdown; wait for marked (or its failure) before drawing
+const draw = (data) => mdLib.then((lib) => {
+  md = lib;
+  render(lastData = data);
+});
 
 const chronoBox = document.getElementById("chrono");
 chronoBox.checked = chrono;
@@ -926,59 +997,58 @@ connect();
 </body>
 </html>`;
 
-Deno.serve({
-  port,
-  onListen: async ({ port }) => {
-    const url = `http://localhost:${port}`;
-    $.logStep(`aiwork dashboard on ${url}`);
-    $.logLight(`watching: ${projects.map((p) => p.aiwork).join(", ")}`);
-    if (open) await $`xdg-open ${url}`.noThrow().quiet();
-  },
-}, async (req) => {
-  const path = new URL(req.url).pathname;
+const TEXT = "text/plain;charset=UTF-8";
+
+function send(res: ServerResponse, status: number, type: string, body: string) {
+  res.writeHead(status, { "content-type": type });
+  res.end(body);
+}
+
+async function handle(path: string, res: ServerResponse) {
   if (path === "/state") {
-    return Response.json(await scan());
+    return send(res, 200, "application/json", JSON.stringify(await scan()));
   }
   // /f/<projectIndex>/<path inside .aiwork> — serve task artifacts
   const f = path.match(/^\/f\/(\d+)\/(.+)$/);
   if (f) {
     const proj = projects[Number(f[1])];
-    if (!proj) return new Response("unknown project", { status: 404 });
+    if (!proj) return send(res, 404, TEXT, "unknown project");
     const rel = f[2].split("/").map(decodeURIComponent).join("/");
-    const target = proj.aiwork.join(rel).resolve();
-    if (!target.toString().startsWith(proj.aiwork.resolve().toString() + "/")) {
-      return new Response("forbidden", { status: 403 });
+    const target = resolve(proj.aiwork, rel);
+    if (!target.startsWith(resolve(proj.aiwork) + "/")) {
+      return send(res, 403, TEXT, "forbidden");
     }
-    if (!target.isFileSync()) return new Response("not found", { status: 404 });
-    const text = await target.readText();
-    if (target.toString().endsWith(".md")) {
+    if (!isFile(target)) return send(res, 404, TEXT, "not found");
+    const text = await readFile(target, "utf8");
+    if (target.endsWith(".md")) {
       const fm = text.match(/^---\n([\s\S]*?)\n---\n?/);
-      const body = (fm ? fmToHtml(fm[1]) : "") +
-        mdToHtml(fm ? text.slice(fm[0].length) : text);
-      return new Response(docPage(target.basename(), body), {
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      const body = (fm ? fmToHtml(fm[1]) : "") + mdBody(fm ? text.slice(fm[0].length) : text);
+      return send(res, 200, "text/html; charset=utf-8", docPage(basename(target), body));
     }
-    const type = target.toString().endsWith(".html") ? "text/html" : "text/plain";
-    return new Response(text, {
-      headers: { "content-type": `${type}; charset=utf-8` },
-    });
+    const type = target.endsWith(".html") ? "text/html" : "text/plain";
+    return send(res, 200, `${type}; charset=utf-8`, text);
   }
   if (path === "/events") {
-    let ctrl: ReadableStreamDefaultController<Uint8Array>;
-    const stream = new ReadableStream<Uint8Array>({
-      start(controller) {
-        ctrl = controller;
-        clients.add(controller);
-        controller.enqueue(enc.encode(": connected\n\n"));
-      },
-      cancel() {
-        clients.delete(ctrl);
-      },
-    });
-    return new Response(stream, {
-      headers: { "content-type": "text/event-stream", "cache-control": "no-cache" },
-    });
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+    res.write(": connected\n\n");
+    clients.add(res);
+    res.on("close", () => clients.delete(res));
+    return;
   }
-  return new Response(html, { headers: { "content-type": "text/html" } });
+  send(res, 200, "text/html", html);
+}
+
+const server = createServer((req, res) => {
+  const path = new URL(req.url ?? "/", "http://localhost").pathname;
+  handle(path, res).catch((e: unknown) => {
+    console.error(e);
+    if (!res.headersSent) send(res, 500, TEXT, "Internal Server Error");
+    else res.end();
+  });
+});
+server.listen(port, async () => {
+  const url = `http://localhost:${port}`;
+  logStep("green", `aiwork dashboard on ${url}`);
+  logLight(`watching: ${projects.map((p) => p.aiwork).join(", ")}`);
+  if (open) await run("xdg-open", [url], { stderr: "pipe" }).catch(() => undefined);
 });

@@ -159,7 +159,7 @@
   "bashEditDiffEnabled": true,
   "statusLine": {
     "type": "command",
-    "command": "node ~/dotfiles/claude/scripts/status-line.js",
+    "command": "node ~/dotfiles/claude/scripts/status-line.ts",
     "padding": 0
   },
   "enabledPlugins": {

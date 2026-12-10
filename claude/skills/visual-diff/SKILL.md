@@ -156,7 +156,7 @@ never for quotability.
   bullet. Code and CSS keep their own punctuation.
 - **State each fact once.** A paragraph is at most three sentences. Three or more parallel
   facts become a list or a table.
-- **Headings state the fact.** "build.mjs replaces one marker in the scaffold", not "The
+- **Headings state the fact.** "build.ts replaces one marker in the scaffold", not "The
   seam". A heading should still make sense read on its own.
 - **Name real things.** Real files, real functions, real edges. Use the domain terms from
   the list above consistently, and prefer the repo's own words for its own concepts.
@@ -181,7 +181,7 @@ inform. Say the same thing in one ordinary sentence.
   directory:
   ```bash
   SKILL_DIR=<absolute path of this skill directory>
-  node "$SKILL_DIR/build.mjs" body.html --title "Visual diff: <subject>" --open
+  node "$SKILL_DIR/build.ts" body.html --title "Visual diff: <subject>" --open
   ```
 - The build prints the path it wrote. Without `--out` that is the OS temp directory, named
   with today's date, so the report never lands in the repo. `--open` uses the right opener

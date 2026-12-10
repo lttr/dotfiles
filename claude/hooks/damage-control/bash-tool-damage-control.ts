@@ -228,18 +228,10 @@ function checkCommand(
         const regex = new RegExp(`(?:^|[\\s/=])${globRegex}(?:\\s|$|[;|&"'\`])`, "i");
         if (regex.test(scanCommand)) {
           // Skip if all matching tokens are in the allowlist
-          if (
-            commandTokens.some(
-              (t) => matchGlob(t, zeroPath) || matchGlob(t.split("/").pop() || "", zeroPath),
-            ) &&
-            commandTokens
-              .filter(
-                (t) => matchGlob(t, zeroPath) || matchGlob(t.split("/").pop() || "", zeroPath),
-              )
-              .every(isAllowed)
-          ) {
-            continue;
-          }
+          const hits = commandTokens.filter(
+            (t) => matchGlob(t, zeroPath) || matchGlob(t.split("/").pop() || "", zeroPath),
+          );
+          if (hits.length && hits.every(isAllowed)) continue;
           return {
             blocked: true,
             ask: false,
@@ -341,7 +333,7 @@ async function main(): Promise<void> {
   try {
     input = await readStdin();
   } catch (e) {
-    console.error(`Error: Invalid JSON input: ${e}`);
+    console.error(`Error: Invalid JSON input: ${String(e)}`);
     process.exit(1);
   }
 

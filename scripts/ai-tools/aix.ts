@@ -1,14 +1,9 @@
-#!/usr/bin/env -S deno run --allow-net --allow-env --allow-run --allow-read
-import $ from "jsr:@david/dax";
-import Anthropic from "npm:@anthropic-ai/sdk";
+#!/usr/bin/env node
+import { styleText } from "node:util";
+import { run } from "../lib/sh.ts";
+import { argsOrUsage, client, QUICK, textOf } from "../lib/anthropic.ts";
 
-const input = Deno.args.join(" ");
-if (!input) {
-  console.error("usage: aix <task>");
-  Deno.exit(1);
-}
-
-const client = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY_FOR_TOOLS") });
+const input = argsOrUsage("aix <task>");
 
 const system = `You are a command line expert. Given a task, respond with a oneliner, that can
 be executed in Bash shell and would satisfy task instructions. I value readable
@@ -24,28 +19,27 @@ List directory contents [ls -l] a long listing format [ls -t] sort by modificati
 ls -lt
 </example>`;
 
-const response = await client.messages.create({
-  model: "claude-haiku-5-5",
+const response = await client().messages.create({
+  ...QUICK,
   max_tokens: 4096,
-  output_config: { effort: "low" },
   system,
   messages: [{ role: "user", content: `Task: ${input}` }],
 });
 
-const text = response.content
-  .filter((b): b is Anthropic.TextBlock => b.type === "text")
-  .map((b) => b.text)
-  .join("");
+const reply = textOf(response);
 
-const lines = text.split("\n").filter((l) => l.trim());
+const lines = reply.split("\n").filter((l) => l.trim());
 
-console.log("");
-if (lines.length >= 2) {
-  console.log(`\x1b[2;37m${lines[0]}\x1b[0m`);
-  const command = lines[1];
-  const stream = new Blob([command]).stream();
-  await $`wl-copy`.stdin(stream);
-  await $`wtype -M ctrl -M shift -k v -m ctrl -m shift`;
-} else {
-  console.log(text);
+// The explanation goes to stderr and the command to stdout, so the `aix` zsh function
+// (see ~/dotfiles/functions) can put the command into the prompt with `print -z`.
+if (lines.length < 2) {
+  console.error(reply);
+  process.exit(1);
+}
+const [explanation, command] = lines;
+console.error(`\n${styleText("dim", explanation)}`);
+console.log(command);
+if (process.stdout.isTTY) {
+  await run("wl-copy", [], { input: command });
+  console.error(styleText("dim", "(copied to clipboard)"));
 }

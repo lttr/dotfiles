@@ -17,7 +17,7 @@ When running shell commands, prefer these tools:
 
 Don't mention using these tools (e.g. "deleted with trash-put, so it's recoverable"). I know they're the default.
 
-Scripts: Deno + dax is the default for standalone scripts. Inside a Node.js project, scripts must run under plain `node`. Match the project's runtime.
+Scripts: TypeScript on Node.js 26+. Inside a Node/vp project, follow its setup. Otherwise a single-file `.ts` with `#!/usr/bin/env node` and only `node:*` imports. When a script needs npm packages or several files, use the node-scripts skill and verify with `vp check`.
 
 ## Git Workflow
 

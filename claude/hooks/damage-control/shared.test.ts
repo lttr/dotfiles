@@ -22,7 +22,7 @@ const REAL_WORLD =
   '&& timeout 300 npx vue-tsc -b --noEmit 2>&1 | grep -v "^npm warn" | head -20; ' +
   'echo "exit: ${PIPESTATUS[0]}"';
 
-test("finds invocations behind wrappers", () => {
+await test("finds invocations behind wrappers", () => {
   const cases: [string, string[]][] = [
     ["npx vue-tsc -b", ["vue-tsc"]],
     ["timeout 300 npx vue-tsc -b --noEmit", ["vue-tsc"]],
@@ -40,7 +40,7 @@ test("finds invocations behind wrappers", () => {
   }
 });
 
-test("finds dlx runners", () => {
+await test("finds dlx runners", () => {
   const cases: [string, string[]][] = [
     ["pnpm dlx prettier --write .", ["prettier"]],
     ["vp dlx nuxi init", ["nuxi"]],
@@ -53,7 +53,7 @@ test("finds dlx runners", () => {
   }
 });
 
-test("plain installs are not checked", () => {
+await test("plain installs are not checked", () => {
   const cmds = [
     "npm install lodash",
     "sudo npm i -D vitest",
@@ -70,7 +70,7 @@ test("plain installs are not checked", () => {
   }
 });
 
-test("prose mentioning a runner is not an invocation", () => {
+await test("prose mentioning a runner is not an invocation", () => {
   // The head must sit at the front of a segment, behind wrappers only, so a
   // mention in the middle of a message no longer matches.
   assert.equal(isPackageCommand('git commit -m "ran npx foo"'), false);
@@ -79,7 +79,7 @@ test("prose mentioning a runner is not an invocation", () => {
   assert.equal(isPackageCommand("the npx runner downloads the package first"), false);
 });
 
-test("heredoc bodies are data, not commands", () => {
+await test("heredoc bodies are data, not commands", () => {
   const doc = [
     "cat > notes.md <<'EOF'",
     "npx some-unknown-package-xyz is what the doc mentions",
@@ -93,13 +93,13 @@ test("heredoc bodies are data, not commands", () => {
   assert.deepEqual(extractPackages(doc + "\nnpx left-pad"), ["left-pad"]);
 });
 
-test("non-package commands are left alone", () => {
+await test("non-package commands are left alone", () => {
   for (const cmd of ["pnpm run dev:prepare", "npm run build && npm test", "ls -la"]) {
     assert.equal(isPackageCommand(cmd), false, cmd);
   }
 });
 
-test("normalizePackageName strips versions and extras", () => {
+await test("normalizePackageName strips versions and extras", () => {
   assert.equal(normalizePackageName("lodash@4.17.21"), "lodash");
   assert.equal(normalizePackageName("@nuxt/kit@3.0.0"), "@nuxt/kit");
   assert.equal(normalizePackageName("requests[security]"), "requests");
@@ -121,30 +121,30 @@ function runHook(command: string): "allow" | "ask" | "block" {
   }
 }
 
-test("e2e: trusted packages do not prompt", () => {
+await test("e2e: trusted packages do not prompt", () => {
   assert.equal(runHook(REAL_WORLD), "allow");
   assert.equal(runHook("timeout 300 npx vue-tsc -b --noEmit"), "allow");
   assert.equal(runHook("npx prettier --write ."), "allow");
   assert.equal(runHook("npm install eslint"), "allow");
 });
 
-test("e2e: unknown packages still prompt", () => {
+await test("e2e: unknown packages still prompt", () => {
   assert.equal(runHook("npx some-unknown-package-xyz"), "ask");
   assert.equal(runHook("timeout 300 npx some-unknown-package-xyz"), "ask");
   assert.equal(runHook("pnpm dlx some-unknown-package-xyz"), "ask");
 });
 
-test("e2e: plain installs never prompt", () => {
+await test("e2e: plain installs never prompt", () => {
   assert.equal(runHook("pnpm add -D some-unknown-package-xyz"), "allow");
   assert.equal(runHook("yarn install left-pad"), "allow");
 });
 
-test("e2e: quoted prose about runners does not prompt", () => {
+await test("e2e: quoted prose about runners does not prompt", () => {
   assert.equal(runHook("grep -r 'npx evil' ."), "allow");
   assert.equal(runHook('git commit -m "ran npx foo"'), "allow");
 });
 
-test("e2e: a trusted package cannot smuggle a blocked command past the firewall", () => {
+await test("e2e: a trusted package cannot smuggle a blocked command past the firewall", () => {
   // Regression: the trusted-package check used to return early, skipping every
   // block pattern and path check that followed it.
   assert.equal(runHook("npm install eslint && rm -rf /home/lukas/notes"), "block");
@@ -153,7 +153,7 @@ test("e2e: a trusted package cannot smuggle a blocked command past the firewall"
   assert.equal(runHook("npx vue-tsc && cat ~/.ssh/id_rsa"), "block");
 });
 
-test("e2e: .env reads allow, modifications ask", () => {
+await test("e2e: .env reads allow, modifications ask", () => {
   assert.equal(runHook("cat .env"), "allow");
   assert.equal(runHook("grep -rn API_KEY .env.local"), "allow");
   assert.equal(runHook("echo SECRET=x > .env"), "ask");
@@ -168,12 +168,12 @@ test("e2e: .env reads allow, modifications ask", () => {
   assert.equal(runHook("echo SECRET=x > .env && sudo rm -rf /"), "block");
 });
 
-test("e2e: a suppressed package ask does not suppress unrelated asks", () => {
+await test("e2e: a suppressed package ask does not suppress unrelated asks", () => {
   assert.equal(runHook("npx vue-tsc && git push --force-with-lease"), "ask");
   assert.equal(runHook("npm install eslint && git stash drop"), "ask");
 });
 
-test("e2e: chmod only prompts for risky modes", () => {
+await test("e2e: chmod only prompts for risky modes", () => {
   assert.equal(runHook("chmod +x script.sh"), "allow");
   assert.equal(runHook("chmod 755 dir"), "allow");
   assert.equal(runHook("chmod 600 secret"), "allow");
@@ -184,7 +184,7 @@ test("e2e: chmod only prompts for risky modes", () => {
   assert.equal(runHook("chmod 4755 bin"), "ask");
 });
 
-test("e2e: blocks win over asks whatever the pattern order", () => {
+await test("e2e: blocks win over asks whatever the pattern order", () => {
   assert.equal(runHook("git stash drop && rm -rf /home/lukas/notes"), "block");
   assert.equal(runHook("chmod 777 x && sudo rm -rf /"), "block");
 });

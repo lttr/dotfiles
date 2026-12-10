@@ -1,0 +1,16 @@
+{
+  "name": "dotfiles-scripts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "vp check"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0"
+  },
+  "devDependencies": {
+    "@tsconfig/node-ts": "^23.6.5",
+    "@tsconfig/node26": "^26.0.2",
+    "@types/node": "^26.6.11"
+  }
+}

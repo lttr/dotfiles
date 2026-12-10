@@ -53,7 +53,7 @@ async function modelLine($: EngineInterface): Promise<string> {
 }
 
 export const register: Register = (on) => {
-  on("ui.render", { component: "PromptHint" }, async ($, e, next) => {
+  on("ui.render", { component: "PromptHint" }, async ($, e, _next) => {
     const kept = e.props.hint.split(SEPARATOR).filter((part) => part && !HIDDEN.test(part));
     const [{ tokens }, model] = await Promise.all([
       $.session.usage().then((u) => u.context),

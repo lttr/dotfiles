@@ -8,6 +8,8 @@ async function getExecutableScriptsConfig(dir: string): Promise<Config[]> {
     const entry of fs.walk(dir, {
       exts: ["sh", "ts", "js"],
       includeDirs: false,
+      // Shared helpers, not commands: lib/sh.ts would shadow /bin/sh.
+      skip: [/\/scripts\/lib\//],
     })
   ) {
     const scriptNameWithoutExtension = path.parse(entry.path).name;
