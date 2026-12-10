@@ -11,3 +11,4 @@ Don't restore anything from here unless explicitly asked.
 - `pdf-to-markdown`
 - `skills-map`
 - `npm-dep-update`
+- `youtube-transcript` (active copy lives in ~/code/research)
