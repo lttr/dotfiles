@@ -198,6 +198,18 @@ themselves. Two common calls:
   Y, keeping the folder structure" is exactly this command; one call does all of it.
 - One photo for a web page: `pcr export IMG.HEIC -o hero.jpg --max-side 1920 --quality 80 --no-star --json`.
 
+Don't re-encode photos that are already final JPEGs. Export is for camera and phone photos and for
+edited ones. JPEGs that were downloaded (Google Photos, iCloud, WhatsApp, the web) or exported
+before are already compressed for delivery: re-encoding them at quality 92 adds a second lossy step
+and usually makes them *bigger*, even when they're scaled down. For unedited JPEGs like these that
+the user just wants in a folder, copy them (`cp --preserve=timestamps --update=none`) and skip pcr,
+unless the user asks for a smaller size or other changes. If you can't tell, run the export into a
+temp folder first and compare `bytes` with `source_bytes` per file. Where an unedited photo's
+`bytes` isn't clearly smaller, copy the source file instead of the export, and say so.
+
+A target folder that isn't empty (`not_empty`): export into a new temp folder, then copy the
+results in with `cp --update=none`, so nothing already there gets overwritten.
+
 Rules, the same for every input:
 
 - `-o` is a **file** when the input is exactly one photo and `OUT` ends in `.jpg`, `.jpeg` or
