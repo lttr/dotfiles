@@ -22,6 +22,9 @@ keeps its untouched original in a backup, so any save can be reverted.
   JPEG and changes nothing. Look at a few previews, or check numbers, before you run `save` on a batch.
 - Edit stack files and previews are scratch files. Put them in a temp folder, not next to the photos
   (`list` skips hidden files and non-photo extensions only).
+- Make thumbnails and previews with `pcr render FILE --max-side N -o /tmp/...`, not ImageMagick
+  (`convert`, `magick`) or other tools: pcr shows the saved edits (crop, adjustments), reads HEIC
+  and is as fast or faster. Use `montage` only to tile the pcr renders into a contact sheet.
 - Saving changes the user's photo files. For a large batch, say what you will do and how to undo it
   (`pcr revert`) before you start, unless the user already asked for exactly that.
 
