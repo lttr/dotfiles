@@ -22,9 +22,6 @@ keeps its untouched original in a backup, so any save can be reverted.
   JPEG and changes nothing. Look at a few previews, or check numbers, before you run `save` on a batch.
 - Edit stack files and previews are scratch files. Put them in a temp folder, not next to the photos
   (`list` skips hidden files and non-photo extensions only).
-- Make thumbnails and previews with `pcr render FILE --max-side N -o /tmp/...`, not ImageMagick
-  (`convert`, `magick`) or other tools: pcr shows the saved edits (crop, adjustments), reads HEIC
-  and is as fast or faster. Use `montage` only to tile the pcr renders into a contact sheet.
 - Saving changes the user's photo files. For a large batch, say what you will do and how to undo it
   (`pcr revert`) before you start, unless the user already asked for exactly that.
 
@@ -36,6 +33,9 @@ keeps its untouched original in a backup, so any save can be reverted.
 <dir>/.photo-cruiser/originals/IMG_1234.jpg     the untouched original, moved there by the first save
 ```
 
+- Videos list among the photos (`pcr list`, `pcr info` gives their size; `render` writes their
+  poster frame). They take a star in a `<video>.xmp` sidecar but no edits: `save` and edit stacks on
+  a video fail with `video`.
 - A photo without a sidecar has no edits. The first save moves the original into `originals/` and writes
   the rendered result under the photo's name. Later saves render from that original again, so quality
   never degrades and edits never stack up: each save replaces the previous result.
@@ -107,12 +107,12 @@ This is what `--edits FILE` takes, and the `ops` that `render`, `edits` and the 
 | tool | range | neutral | opens at | what it does |
 | --- | --- | --- | --- | --- |
 | `straighten` | -45 to 45 | 0 | auto (levels the photo's lines, within ±10°) | Straighten: turns the photo by degrees, clockwise positive, and cuts off the empty corners (the largest rectangle of the photo's shape inside it, at the photo's resolution). Done before the crop: the crop is a part of the straightened photo, in the same coordinates as before (so it never reaches outside it). The opening angle is measured on the whole photo; 0 if it has no clear level or upright lines. |
-| `levels` | 0 to 2 | 0 | 1 | Auto levels: per channel, the darkest and brightest 0.5% become black and white (also fixes colour casts). 0–1 blends from the original to that, 1–2 raises the clipping to 5%. |
+| `levels` | 0 to 2 | 0 | 0.5 | Auto levels: per channel, the darkest and brightest 0.5% become black and white (also fixes colour casts). 0–1 blends from the original to that, 1–2 raises the clipping to 5%. |
 | `warmth` | -2 to 2 | 0 | auto (grey-world white balance) | Warmth: white balance along the colour temperature: + warmer (amber), − cooler (blue), 1 = 100 mired. Auto makes the average colour neutral, so it also cools a sunset; it doesn't fix green or magenta casts. Applied after levels. |
 | `dehaze` | 0 to 1 | 0 | 0.2 | Dehaze: removes haze, like darktable's haze removal. Its distance is fixed at darktable's default 0.2, so far haze is only partly removed whatever the value; higher values mostly clear nearer parts. No effect when over 5% of the photo is clipped white. `haze_removal` is accepted too. Applied after warmth, before exposure. |
 | `exposure` | -2 to 2 | 0 | auto (average brightness to middle grey) | Exposure: brightness in EV (stops), linear light × 2^value. Applied after levels. |
-| `shadows_highlights` | 0 to 1 | 0 | 0.45 | Shadows & highlights: lifts dark areas and pulls back bright ones towards middle grey, by area (edge-aware, so detail keeps its contrast), like darktable's tone equalizer "compress shadows/highlights": soft 0.25, medium 0.45, strong 0.65. `tones` is accepted too. Applied after exposure. |
-| `local_contrast` | 1 to 2 | 1 | 1.25 | Local contrast: brings out detail, like darktable's local contrast "detail" (1 = 100%, no change; 1.33 is darktable's "clarity", 2 an HDR look). Edge-aware: texture is boosted, strong edges get no halo. `clarity` is accepted too. Applied after shadows & highlights. |
+| `shadows_highlights` | 0 to 1 | 0 | 0.22 | Shadows & highlights: lifts dark areas and pulls back bright ones towards middle grey, by area (edge-aware, so detail keeps its contrast), like darktable's tone equalizer "compress shadows/highlights": soft 0.25, medium 0.45, strong 0.65. `tones` is accepted too. Applied after exposure. |
+| `local_contrast` | 1 to 2 | 1 | 1.25 | Local contrast: brings out detail, darktable's local contrast (local Laplacian filter) at its "detail" slider (1 = 100%, no change; 1.33 is darktable's "clarity", 2 an HDR look). Detail at every scale gets stronger, fine detail too, so the photo looks sharper; edges get a smooth ramp, no ringing. `clarity` is accepted too. Applied after shadows & highlights. |
 | `contrast` | 1 to 2 | 1 | 1.2 | Contrast: an S-curve like darktable's sigmoid contrast (1 = no change, 2 strong): shadows darker, highlights brighter, middle grey, black and white stay. Per channel, so colours get a little stronger too. Applied after local contrast. |
 | `colour` | 0 to 2 | 0 | 1 | Colour: colourfulness, darktable's "basic colorfulness: standard" × the value, more in the shadows than the highlights. `color` is accepted too. |
 | `sharpen` | 0 to 1 | 0 | 0.5 | Sharpen: unsharp mask amount, like darktable's sharpen (radius 2 px of the full-size photo, threshold 0.5, both fixed; 0 = no change). The radius scales with the render, so a `--max-side` render or the app's preview look like the full-size save. Applied after Colour, before Vignette. |
@@ -134,7 +134,9 @@ pcr info "${b:-$f}" --json | jq '{width, height}'
 
 ## Workflows
 
-Inspect a folder (`index` is the 0-based display order, the same as the app's):
+Inspect a folder (`index` is the 0-based display order, the same as the app's: by the time
+taken, EXIF `DateTimeOriginal` or a video's creation time in local time, else the time in the
+file name, else by name; `taken` is that time, `null` if none):
 
 ```bash
 pcr list ~/Photos/trip --probe --json | jq -r '.entries[] | select(.error == null) | .path'
@@ -216,7 +218,7 @@ results in with `cp --update=none`, so nothing already there gets overwritten.
 Rules, the same for every input:
 
 - `-o` is a **file** when the input is exactly one photo and `OUT` ends in `.jpg`, `.jpeg` or
-  `.png`. It must not exist (exit 2 `name_taken`, never overwritten); its folder must. `.png`
+  `.png`, or one video and `OUT` has a video extension. It must not exist (exit 2 `name_taken`, never overwritten); its folder must. `.png`
   writes a PNG (its star goes into `OUT.xmp`).
 - Otherwise `-o` is a **folder**: created if missing (its parent must exist), and if it exists it
   must be empty (exit 2 `not_empty`): nothing is ever overwritten or merged. To export again, pick a
@@ -243,17 +245,29 @@ Rules, the same for every input:
   written into its JPEG fails. Always pass `--no-star` (exported photos get rating 0, the photos
   keep theirs), unless the user asks to keep the stars. To clear stars in an earlier export,
   `pcr star --off` its files.
-- Files in the input folders that aren't photos pcr can read (videos, TIFF, RAW, documents) aren't
-  exported. They're listed in `unreadable`, with a warning on stderr that counts them by extension.
+- Videos (`.mp4`, `.mov`, `.mkv`, `.webm`, `.avi`, `.m4v`, `.3gp`, `.mts`, `.m2ts`, `.mpg`, `.mpeg`,
+  `.wmv`) are copied byte for byte under their own names, with their file time (`action: "copied"`,
+  `reason: "video"`); `--max-side`, `--quality` and edits don't apply. Their star goes into
+  `<video>.xmp` next to the copy. Stars, rejects and `--starred` work as for photos.
+- Files in the input folders that are neither photos pcr can read nor videos (TIFF, RAW, documents)
+  aren't exported. They're listed in `unreadable`, with a warning on stderr that counts them by extension.
   Exit stays 0. Always tell the user about them (e.g. "120 .mov and 3 .tif weren't exported"), so
   they can copy them themselves. XMP sidecars, `.aae` files and hidden files aren't listed.
 - One photo failing doesn't stop the rest: exit 4, and its entry has `action: "failed"` and `error`
   (`kind`, `message`). That holds for a single photo too.
 - The report has the same shape for every call. Per file: `source`, `output`, `action` (`encoded`,
-  `copied`, `failed`), `reason` (`edited`, `converted`, `resized`, `smaller`, `original`),
+  `copied`, `failed`), `reason` (`edited`, `converted`, `resized`, `smaller`, `original`, `video`),
   `resized`, `renamed`, `width`, `height`, `sampling`, `bytes`, `source_bytes`; totals `count`,
   `encoded`, `copied`, `failed`, `bytes`, `source_bytes`; `inputs` (absolute paths), `output`,
   `unreadable` (paths).
+
+The bucket is the user's pick of photos and videos from any folders (`\` in the app), kept between
+runs. `pcr bucket --json` lists it (`paths`, in the order added), `pcr bucket add FILE...` and
+`pcr bucket remove FILE...` change it, `pcr bucket empty` empties it (the files stay).
+`pcr bucket copy -o DIR --json` copies every file in it into DIR byte for byte, with file time and
+star sidecar: `copied` (the new paths), `present` (same file there already, skipped), `failed`
+(exit 4). It never overwrites: another file of the same name gets ` (2)`. "Copy my bucket to X" means
+this, not `pcr export` (which re-encodes).
 
 Open the app on a folder for the user: `pcr app DIR`. It blocks until the window closes, so only run it
 when the user asks to see the photos.
@@ -276,6 +290,8 @@ when the user asks to see the photos.
 | `edits` | 3 | invalid edit stack JSON (the message says what's wrong) |
 | `empty_crop` | 3 | the crop is outside the image |
 | `animated` | 3 | animated images can't be saved |
+| `video` | 3 | videos can't be edited or saved, only exported |
+| `no_ffmpeg` | 2 | a video's size or poster frame needs `ffmpeg`/`ffprobe`, which aren't installed |
 | `high_bit_depth` | 3 | 16-bit images can't be saved |
 
 `export` exits 4 when some photos failed and the others were exported; the report lists them.
@@ -347,7 +363,7 @@ Options:
           Crop `x,y,w,h` in source pixels, appended after the edits. Clamped to the image; a crop fully outside it is an `empty_crop` error
 
       --adjust <TOOL[=VALUE]>
-          A one-slider tool `TOOL[=VALUE]` (e.g. `exposure=0.5`), set after the edits and `--crop`. Without a value: the value the app opens the tool at (auto, measured on the cropped photo). Repeatable. Tools: straighten (turn by degrees, clockwise positive, -45..45, empty corners cut off; opens at the angle that levels the photo's lines, measured on the whole photo; the crop is a part of the straightened photo), levels (auto levels strength, 0..2, opens at 1), warmth (+ warmer / − cooler, 1 = 100 mired, -2..2, opens at grey-world white balance), dehaze (remove haze, 0..1, opens at 0.2), exposure (EV, -2..2), shadows_highlights (lift shadows, pull back highlights, 0..1, opens at 0.45), local_contrast (bring out detail, 1..2 = 100..200%, 1 changes nothing, opens at 1.25), contrast (S-curve, 1..2, 1 changes nothing, opens at 1.2), colour (× darktable's "basic colorfulness: standard", 0..2, opens at 1), sharpen (unsharp mask amount, 0..1, opens at 0.5), vignette (− darker / + brighter corners of the cropped frame, -1..1, opens at -0.5)
+          A one-slider tool `TOOL[=VALUE]` (e.g. `exposure=0.5`), set after the edits and `--crop`. Without a value: the value the app opens the tool at (auto, measured on the cropped photo). Repeatable. Tools: straighten (turn by degrees, clockwise positive, -45..45, empty corners cut off; opens at the angle that levels the photo's lines, measured on the whole photo; the crop is a part of the straightened photo), levels (auto levels strength, 0..2, opens at 0.5), warmth (+ warmer / − cooler, 1 = 100 mired, -2..2, opens at grey-world white balance), dehaze (remove haze, 0..1, opens at 0.2), exposure (EV, -2..2), shadows_highlights (lift shadows, pull back highlights, 0..1, opens at 0.22), local_contrast (bring out detail, 1..2 = 100..200%, 1 changes nothing, opens at 1.25), contrast (S-curve, 1..2, 1 changes nothing, opens at 1.2), colour (× darktable's "basic colorfulness: standard", 0..2, opens at 1), sharpen (unsharp mask amount, 0..1, opens at 0.5), vignette (− darker / + brighter corners of the cropped frame, -1..1, opens at -0.5)
 
       --max-side <N>
           Downscale the result so its longer side is at most N
@@ -469,6 +485,27 @@ Options:
 
       --reject
 
+      --json
+
+  -h, --help
+          Print help
+```
+
+### `pcr bucket`
+
+```text
+The bucket: photos and videos picked from any folders (`\` in the app), kept in `$XDG_STATE_HOME/photo-cruiser/bucket.json` (else `~/.local/state/…`), shared with the app. Without a subcommand: list it, in the order added
+
+Usage: pcr bucket [OPTIONS] [COMMAND]
+
+Commands:
+  add     Put files into the bucket (ones in it already stay where they are)
+  remove  Take files out of the bucket (the files stay)
+  copy    Copy every file in the bucket into a folder (created if missing): byte for byte, with the file time and a star sidecar. Never overwrites: a file already there with the same content is skipped, another of the same name gets ` (2)`. Exit code 4 if some failed (the others are copied)
+  empty   Take everything out of the bucket (the files stay)
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
       --json
 
   -h, --help
