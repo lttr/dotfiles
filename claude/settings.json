@@ -213,5 +213,8 @@
   "remoteControlAtStartup": false,
   "skipAutoPermissionPrompt": true,
   "voiceEnabled": false,
-  "feedbackSurveyRate": 0
+  "feedbackSurveyRate": 0,
+  "attribution": {
+    "pr": ""
+  }
 }
