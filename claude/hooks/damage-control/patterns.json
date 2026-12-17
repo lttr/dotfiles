@@ -129,11 +129,6 @@
       "ask": true
     },
     {
-      "pattern": "\\bgit\\s+branch\\s+(-[^\\s]*)*-D",
-      "reason": "Force deletes branch (even if unmerged)",
-      "ask": true
-    },
-    {
       "pattern": "\\bgit\\s+push\\s+\\S+\\s+--delete\\b",
       "reason": "Deletes remote branch",
       "ask": true

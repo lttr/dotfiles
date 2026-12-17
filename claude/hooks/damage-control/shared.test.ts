@@ -193,3 +193,8 @@ await test("e2e: git stash drop is allowed", () => {
   assert.equal(runHook("git stash drop"), "allow");
   assert.equal(runHook("git stash drop stash@{1}"), "allow");
 });
+
+await test("e2e: git branch -D is allowed", () => {
+  assert.equal(runHook("git branch -D feature/x"), "allow");
+  assert.equal(runHook("git branch -vD feature/x"), "allow");
+});
