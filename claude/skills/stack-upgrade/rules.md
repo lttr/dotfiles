@@ -211,6 +211,9 @@ template's db layer.
   component**. Find those by tag: list the files under `components/`,
   `rg` each name in templates, add the imports, then build and check that
   a rendered page contains no unresolved custom tags.
+- hazard: `scan: false` also drops composables a module registers with
+  `addImportsDir` (NuxtHub's `useUpload`). A missing name the project
+  doesn't define comes from a module; import it from the module's path.
 - mode: try. Auto-importing own code is no longer the practice; propose
   only when the count runs into hundreds of files, and state it.
 
