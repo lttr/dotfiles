@@ -10,8 +10,9 @@ Token numbers are from `claude -p "/context"` with one setting changed at a time
 `claude --settings '{...}'`. If a user-settings `false` can't be overridden (e.g. `enableArtifact`),
 add `--setting-sources ""` (drops the whole config).
 
-`claude-artifact` (alias `cla`, in `functions`) keeps the config and turns artifacts on: it drops
-the user source and passes a copy of `settings.json` with `enableArtifact: true`.
+`claude-artifact` (aliases `cla`, `art`, in `functions`) keeps the config and turns artifacts and
+claude.ai connectors on: it drops the user source and passes a copy of `settings.json` with
+`enableArtifact: true` and `disableClaudeAiConnectors: false`.
 
 ## Context savers
 
