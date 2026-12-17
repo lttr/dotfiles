@@ -206,6 +206,7 @@ template's db layer.
 (`imports: { scan: false }`, `components: { dirs: [] }`).
 
 - apply: flip the config, run typecheck, add an import for each error.
+  `vue` and `vue-router` become direct dependencies (code imports them).
 - hazard: vue-tsc reports a composable without an import but **not a
   component**. Find those by tag: list the files under `components/`,
   `rg` each name in templates, add the imports, then build and check that
