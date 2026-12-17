@@ -216,8 +216,16 @@ const EDGE_HOSTS = [
   "drmax-cz.live",
 ];
 
-/** Extra host patterns for Edge, tested against the hostname. */
-const EDGE_HOST_PATTERNS = [/drmax-gl/, /drmax-[a-z]{2}\.space$/];
+/**
+ * Extra host patterns for Edge, tested against the hostname. vpn*.dr-max.global
+ * is the Cisco VPN SAML sign-in: in Edge, az-login's vpn-signin.ts fills it in
+ * from 1Password.
+ */
+const EDGE_HOST_PATTERNS = [
+  /drmax-gl/,
+  /drmax-[a-z]{2}\.space$/,
+  /^vpn(-[a-z0-9]+)?\.dr-max\.global$/,
+];
 
 const EDGE_HOST_RE = new RegExp(
   `^(.+\\.)?(${EDGE_HOSTS.map((h) => h.replace(/\./g, "\\.")).join("|")})$`,
