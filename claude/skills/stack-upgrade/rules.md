@@ -239,6 +239,12 @@ script runs `vp check`.
   own template-level plugins and rules.
 - mode: try. applies when: lt.oxlint is green.
 
+**lt.nuxt-ui-classes**: `ui.eslint` in `nuxt.config.ts` as in the template
+(needs `eslint-plugin-better-tailwindcss`).
+
+- apply: port, fix the hits. Touched components go under **Not verified**.
+- mode: try. applies when: Nuxt UI is used and lt.eslint-vue-only is green.
+
 **lt.severities**: lint rules are `error` or `off`, never `warn`.
 
 - mode: auto (a `warn` rule with hits becomes `error` plus fixes, or `off`
