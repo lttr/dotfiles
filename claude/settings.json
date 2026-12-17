@@ -36,6 +36,12 @@
   },
   "model": "opus",
   "disableClaudeAiConnectors": true,
+  "deniedMcpServers": [
+    { "serverUrl": "https://*.googleapis.com/*" },
+    { "serverUrl": "https://ai.todoist.net/*" },
+    { "serverUrl": "https://*.readwise.io/*" },
+    { "serverUrl": "https://mcp.excalidraw.com/*" }
+  ],
   "skillOverrides": {
     "claude-api": "name-only",
     "dataviz": "name-only",
