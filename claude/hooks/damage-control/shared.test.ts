@@ -170,7 +170,7 @@ await test("e2e: .env reads allow, modifications ask", () => {
 
 await test("e2e: a suppressed package ask does not suppress unrelated asks", () => {
   assert.equal(runHook("npx vue-tsc && git push --force-with-lease"), "ask");
-  assert.equal(runHook("npm install eslint && git stash drop"), "ask");
+  assert.equal(runHook("npm install eslint && git restore ."), "ask");
 });
 
 await test("e2e: chmod only prompts for risky modes", () => {
@@ -185,6 +185,11 @@ await test("e2e: chmod only prompts for risky modes", () => {
 });
 
 await test("e2e: blocks win over asks whatever the pattern order", () => {
-  assert.equal(runHook("git stash drop && rm -rf /home/lukas/notes"), "block");
+  assert.equal(runHook("git restore . && rm -rf /home/lukas/notes"), "block");
   assert.equal(runHook("chmod 777 x && sudo rm -rf /"), "block");
+});
+
+await test("e2e: git stash drop is allowed", () => {
+  assert.equal(runHook("git stash drop"), "allow");
+  assert.equal(runHook("git stash drop stash@{1}"), "allow");
 });
