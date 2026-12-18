@@ -1,6 +1,6 @@
 ---
 name: t
-description: Open a terminal split or tab with a pasted command, a program, or a new Claude Code session, and read its output back. Use when the user says "t", "in a terminal", "in a split", "new tab", or when handing over a multi-line shell command.
+description: Open a terminal split or tab with a pasted command, a program, or a new Claude Code session, and read its output back. Use when the user says "t", "fork", "in a terminal", "in a split", "new tab", or when handing over a multi-line shell command.
 ---
 
 # Handing off to a new terminal
@@ -13,7 +13,7 @@ Ask what the user will do in that terminal, then pick the smallest setup that ge
 
 - **Run a command themselves**: it changes state, needs sudo, a login or their judgment, or is long and multi-line. Paste it, don't run it.
 - **Look at or edit something**: open the file in `nvim`, a diff, a git TUI, rendered markdown, a pager on a log.
-- **Continue the work in a new agent**: start `claude` with a short kickoff prompt (see below).
+- **Continue the work in a new agent**: start `claude` (see below). Fork this session when the new one needs this conversation's context; kick off fresh when the context is already in files.
 - **Watch something**: a dev server, a test watcher, a log tail, `watch` on a status command.
 - **Work interactively**: a REPL or DB shell already pointed at the right thing, an ssh session, a file manager at a path.
 
@@ -54,7 +54,15 @@ Extent defaults to `last_non_empty_output` (output of the last command that prin
 
 Read back when the user says "done", "check it", "what does it say", or after a pasted command they ran; don't poll a terminal while they work in it.
 
-## Kicking off a Claude session
+## Starting a Claude session
+
+Fork: a copy of this conversation under a new session id; this session stays untouched. The copy holds history up to roughly the last completed turn. The cwd must be `"$PWD"`, since sessions are looked up by project directory.
+
+```bash
+$CLAUDE_SKILL_DIR/t.sh run [--tab] "$PWD" -- claude --resume "$CLAUDE_CODE_SESSION_ID" --fork-session ["<opening prompt>"]
+```
+
+Fresh: a new session with a kickoff prompt.
 
 ```bash
 $CLAUDE_SKILL_DIR/t.sh run [--tab] <repo> -- claude -n "<ticket> <slug>" "$(cat <<'EOF'
@@ -63,7 +71,7 @@ EOF
 )"
 ```
 
-The prompt is 2-4 sentences pointing at what this session produced: ticket number and title, the files to read first (`.aiwork/` intent, spec, plan, tickets), reusable scratch state, and the first step taken from those files. Don't copy findings into the prompt. If something is missing from the files, write it there first. Don't add permission flags unless asked.
+The kickoff prompt is 2-4 sentences pointing at what this session produced: ticket number and title, the files to read first (`.aiwork/` intent, spec, plan, tickets), reusable scratch state, and the first step taken from those files. Don't copy findings into the prompt. If something is missing from the files, write it there first. Don't add permission flags unless asked.
 
 ## Environment
 
