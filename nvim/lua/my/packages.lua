@@ -102,7 +102,6 @@ require("lazy").setup({
   -- editing
   "windwp/nvim-ts-autotag",
   "windwp/nvim-autopairs",
-  "mg979/vim-visual-multi",
   "nvim-pack/nvim-spectre",
   "numToStr/Comment.nvim",
   "folke/which-key.nvim",

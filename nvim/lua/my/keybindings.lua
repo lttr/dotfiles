@@ -79,6 +79,12 @@ nmap("<leader>x", ":call SaveAndExec()<CR>")
 -- ===== Exiting =====
 -- Quit buffer without closing the window, no back jumps will be possible (plugin Bbye)
 nmap("Q", ":Bdelete<CR>")
+-- Native multicursor (nvim 0.13) lives on Q by default; moved here since Q closes buffers
+-- M for multicursor (replaces rarely used "middle of window"). Visual: cursor per line. 1M adds, 2M removes
+mymap({ "n", "x" }, "M", "Q", { desc = "Toggle multicursor" })
+mymap("x", "Q", "<Nop>")
+-- Restore the last multicursor session (builtin gQ), next to M
+nmap("gM", "gQ", "Restore multicursors")
 -- Quit window and try to remove the buffer that left from that window
 -- nmap("<leader>q", ":q<CR>:bd #<CR>")
 nmap("<leader>q", ":q<CR>")
@@ -126,16 +132,16 @@ nmap("gs", "*``cgn")
 vmap("gs", 'y/<C-r>"<CR>Ncgn')
 -- "gS" -- Go Substitute word under cursor (vim-substitute plugin)
 
--- visual multi - cursor addition
+-- native multicursor (rhs Q/zq are noremap, so they reach the builtins, not Bdelete)
 -- add cursor on current line and move down/up
-nmap("<C-j>", ":call vm#commands#add_cursor_down(0, v:count1)<CR>")
-nmap("<C-k>", ":call vm#commands#add_cursor_up(0, v:count1)<CR>")
+nmap("<C-j>", "1Qj")
+nmap("<C-k>", "1Qk")
 -- create cursor for every line in current paragraph
-nmap("<localleader>m", "vip:call vm#commands#visual_cursors()<CR>")
-vmap("<localleader>m", ":call vm#commands#visual_cursors()<CR>")
--- create cursor for every occurance of current word
-nmap("<localleader>M", ":call vm#commands#find_all(0, 1)<CR>")
-vmap("<localleader>M", ":call vm#commands#find_all(0, 1)<CR>")
+nmap("<localleader>m", "vipQ")
+vmap("<localleader>m", "Q")
+-- cursor at every target of a motion (zq): <localleader>M* = every match of word, <localleader>Mw = every word
+nmap("<localleader>M", "zq")
+vmap("<localleader>M", "zq")
 
 nmap("<localleader>E", '0yt=A<C-r>=<C-r>"<CR><Esc>')
 
