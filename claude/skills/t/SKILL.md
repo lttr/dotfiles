@@ -73,6 +73,22 @@ EOF
 
 The kickoff prompt is 2-4 sentences pointing at what this session produced: ticket number and title, the files to read first (`.aiwork/` intent, spec, plan, tickets), reusable scratch state, and the first step taken from those files. Don't copy findings into the prompt. If something is missing from the files, write it there first.
 
+## Handover or terminal delegation
+
+Work out which of the two a new Claude session is before writing its prompt.
+
+**Handover** is the default. The user moves into the new session and works there; this session is finished and may be closed. The prompt carries only the work, with no restrictions. Don't watch or read that session unless asked.
+
+**Terminal delegation** is when the user stays here and asks this session to run the work in terminals, usually several pieces in series or in parallel ("run these", "tell me when they're done"). This session starts the terminal workers, watches them and reports, so the user can ignore them until one needs a human.
+
+A terminal worker is a full Claude session in its own tab or split that the user can step into. It is not a subagent (Agent tool, returns only a summary) and not a background agent (`claude --bg`, listed in `claude agents`); this skill starts neither.
+
+- If the user hasn't said whether to continue on your own after each piece or wait for them, ask before starting.
+- When a worker stops, `read <id> screen`. If it waits on a question or a permission prompt, tell the user at once and name the tab. Otherwise report in a few lines. Nothing signals a stop, so watch with a background loop until the screen stops changing.
+- Results belong in files; don't pull worker transcripts in here.
+- Tell a worker its role (one piece of several, don't start sessions on its own) in its prompt only, never in project files. A fork inherits this skill, so say it there too.
+- If the user steps into a worker and takes over, it becomes a handover: stop watching it.
+
 ## Environment
 
 - Needs kitty with remote control (`kitty @`), shell integration (for split reuse and command-output extents) and `jq`. The script is the only kitty-specific part; if remote control is unavailable it copies an equivalent `cd ... && <command>` to the clipboard (`wl-copy`), and you tell the user to paste it.
