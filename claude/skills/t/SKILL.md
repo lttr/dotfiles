@@ -1,0 +1,72 @@
+---
+name: t
+description: Open a terminal split or tab with a pasted command, a program, or a new Claude Code session, and read its output back. Use when the user says "t", "in a terminal", "in a split", "new tab", or when handing over a multi-line shell command.
+---
+
+# Handing off to a new terminal
+
+The user wants something in a new terminal next to this session. Work out from the conversation and their hint what that is, open it, and report in one line.
+
+## Decide
+
+Ask what the user will do in that terminal, then pick the smallest setup that gets them there. Common cases:
+
+- **Run a command themselves**: it changes state, needs sudo, a login or their judgment, or is long and multi-line. Paste it, don't run it.
+- **Look at or edit something**: open the file in `nvim`, a diff, a git TUI, rendered markdown, a pager on a log.
+- **Continue the work in a new agent**: start `claude` with a short kickoff prompt (see below).
+- **Watch something**: a dev server, a test watcher, a log tail, `watch` on a status command.
+- **Work interactively**: a REPL or DB shell already pointed at the right thing, an ssh session, a file manager at a path.
+
+These are examples, not a menu. Combine them when that's what's needed. If two readings are equally likely, ask one short question.
+
+## Open
+
+```bash
+# Paste at the prompt; nothing runs until the user presses Enter
+$CLAUDE_SKILL_DIR/t.sh paste [--new|--tab] <cwd> <<'EOF'
+<command>
+EOF
+
+# Run a shell command (pipes ok)
+$CLAUDE_SKILL_DIR/t.sh run [--new|--tab] [--hold] <cwd> <<'EOF'
+<command>
+EOF
+
+# Run a program with exact args, no shell quoting to worry about
+$CLAUDE_SKILL_DIR/t.sh run [--new|--tab] [--hold] <cwd> -- <program> <args...>
+```
+
+- `<cwd>` is where the thing belongs: the file's directory, the repo, the project. It must exist.
+- Payload goes in a quoted heredoc. If it contains a line `EOF`, use another delimiter. Paste exactly what the user should run, with no placeholders to edit.
+- **Where it lands.** If this session's tab has a split with a shell waiting at its prompt, that split is reused: the command is typed there (after `cd <cwd> &&` when needed), so it runs in the user's shell, lands in their history, and the split stays open. Otherwise a new split opens in this session's tab. `--new` forces a new split (when the thing should sit next to what's already open, or the user asks); `--tab` opens a tab (when the user asks, or for something long-lived they'll keep around). A `claude` program always gets a new terminal.
+- **New terminals close when a `run` command exits.** `--hold` leaves a shell open afterwards; use it for anything that prints and exits. It has no effect on a reused split.
+- A command that changes state is always `paste`, never `run`.
+
+Both modes print the terminal's id. Keep it: you can read that terminal later.
+
+## Read back
+
+```bash
+$CLAUDE_SKILL_DIR/t.sh read <id> [extent]
+```
+
+Extent defaults to `last_non_empty_output` (output of the last command that printed something). Others: `last_cmd_output`, `screen`, `all` (with scrollback), `selection` (what the user highlighted). The command-output extents only work where the command ran at a shell prompt: a pasted command or a reused split. For a `run` in a new terminal, launch with `--hold` and read `screen` or `all`.
+
+Read back when the user says "done", "check it", "what does it say", or after a pasted command they ran; don't poll a terminal while they work in it.
+
+## Kicking off a Claude session
+
+```bash
+$CLAUDE_SKILL_DIR/t.sh run [--tab] <repo> -- claude -n "<ticket> <slug>" "$(cat <<'EOF'
+<prompt>
+EOF
+)"
+```
+
+The prompt is 2-4 sentences pointing at what this session produced: ticket number and title, the files to read first (`.aiwork/` intent, spec, plan, tickets), reusable scratch state, and the first step taken from those files. Don't copy findings into the prompt. If something is missing from the files, write it there first. Don't add permission flags unless asked.
+
+## Environment
+
+- Needs kitty with remote control (`kitty @`), shell integration (for split reuse and command-output extents) and `jq`. The script is the only kitty-specific part; if remote control is unavailable it copies an equivalent `cd ... && <command>` to the clipboard (`wl-copy`), and you tell the user to paste it.
+- Programs you open must be installed; check with `command -v` if unsure.
+- The script forwards `CLAUDE_CONFIG_DIR` to new terminals so nested Claude sessions keep the same config. Never read or forward other environment variables.
