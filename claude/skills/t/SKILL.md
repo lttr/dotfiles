@@ -59,19 +59,19 @@ Read back when the user says "done", "check it", "what does it say", or after a 
 Fork: a copy of this conversation under a new session id; this session stays untouched. The copy holds history up to roughly the last completed turn. The cwd must be `"$PWD"`, since sessions are looked up by project directory.
 
 ```bash
-$CLAUDE_SKILL_DIR/t.sh run [--tab] "$PWD" -- claude --resume "$CLAUDE_CODE_SESSION_ID" --fork-session ["<opening prompt>"]
+$CLAUDE_SKILL_DIR/t.sh run [--tab] "$PWD" -- claude --permission-mode auto --resume "$CLAUDE_CODE_SESSION_ID" --fork-session ["<opening prompt>"]
 ```
 
 Fresh: a new session with a kickoff prompt.
 
 ```bash
-$CLAUDE_SKILL_DIR/t.sh run [--tab] <repo> -- claude -n "<ticket> <slug>" "$(cat <<'EOF'
+$CLAUDE_SKILL_DIR/t.sh run [--tab] <repo> -- claude --permission-mode auto -n "<ticket> <slug>" "$(cat <<'EOF'
 <prompt>
 EOF
 )"
 ```
 
-The kickoff prompt is 2-4 sentences pointing at what this session produced: ticket number and title, the files to read first (`.aiwork/` intent, spec, plan, tickets), reusable scratch state, and the first step taken from those files. Don't copy findings into the prompt. If something is missing from the files, write it there first. Don't add permission flags unless asked.
+The kickoff prompt is 2-4 sentences pointing at what this session produced: ticket number and title, the files to read first (`.aiwork/` intent, spec, plan, tickets), reusable scratch state, and the first step taken from those files. Don't copy findings into the prompt. If something is missing from the files, write it there first.
 
 ## Environment
 
