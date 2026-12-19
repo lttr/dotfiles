@@ -27,6 +27,39 @@ async function getExecutableScriptsConfig(dir: string): Promise<Config[]> {
 
 const executableScripts: Config[] = await getExecutableScriptsConfig(SCRIPTS);
 
+// Default profile of the installed Firefox (the [Install...] section's Default=),
+// or undefined when Firefox has not created a profile yet.
+function firefoxDefaultProfile(): string | undefined {
+  const root = path.join(HOME, ".mozilla/firefox");
+  let ini: string;
+  try {
+    ini = Deno.readTextFileSync(path.join(root, "profiles.ini"));
+  } catch {
+    return undefined;
+  }
+  const install = ini.split(/^(?=\[)/m).find((s) => s.startsWith("[Install"));
+  const profile = install?.match(/^Default=(.+)$/m)?.[1].trim();
+  return profile ? path.join(root, profile) : undefined;
+}
+
+const firefoxProfile = firefoxDefaultProfile();
+const firefoxConfig: Config[] = firefoxProfile
+  ? [
+    {
+      symlink: {
+        dest: path.join(firefoxProfile, "user.js"),
+        src: path.join(DOTFILES, "firefox/user.js"),
+      },
+    },
+    {
+      symlink: {
+        dest: path.join(firefoxProfile, "chrome/userContent.css"),
+        src: path.join(DOTFILES, "firefox/userContent.css"),
+      },
+    },
+  ]
+  : [];
+
 export const symlinks: Config[] = [
   {
     symlink: {
@@ -133,7 +166,15 @@ export const symlinks: Config[] = [
   // ~/.claude is the private account, ~/.claude-drmax the Dr.Max enterprise one
   // (selected by _claude_config_dir in functions); both share the same config
   ...[".claude", ".claude-drmax"].flatMap((configDir) =>
-    ["settings.json", "CLAUDE.md", "output-styles", "agents", "skills", "hooks", "themes"]
+    [
+      "settings.json",
+      "CLAUDE.md",
+      "output-styles",
+      "agents",
+      "skills",
+      "hooks",
+      "themes",
+    ]
       .map((name) => ({
         symlink: {
           dest: path.join(HOME, configDir, name),
@@ -148,5 +189,6 @@ export const symlinks: Config[] = [
       src: path.join(HOME, ".claude/plugins"),
     },
   },
+  ...firefoxConfig,
   ...executableScripts,
 ];

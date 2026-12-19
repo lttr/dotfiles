@@ -6,6 +6,7 @@ Personal dotfiles for PopOS/Ubuntu. Deployed via symlinks.
 
 - `zshrc`/`zshenv`/`aliases`/`functions` - shell config
 - `kitty.conf`, `gitconfig`, `nvim/`, `atuin/`, `ranger/` - tool configs
+- `firefox/` - `user.js` + `chrome/userContent.css` (dark `file://` folder listings), symlinked into the default Firefox profile by bootstrap
 - `bootstrap/` - Deno-based installer (TS tasks under `configuration/`)
 - `claude/` - Claude Code config (agents, skills, hooks, output-styles, scripts)
 - `scripts/<category>/` - utility scripts (shell/, git/, dev/, graphics/, ...)

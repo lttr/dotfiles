@@ -1,0 +1,130 @@
+/*
+ * Dark folder listings for file:// URLs.
+ * Firefox 162 stopped applying its own dirListing.css, leaving the page unstyled.
+ * Colors follow the firefox-markdown extension's "Dark Warm" theme.
+ * Needs toolkit.legacyUserProfileCustomizations.stylesheets = true (see user.js).
+ */
+@-moz-document url-prefix("file:///") {
+  /* Folder URLs may lack the trailing slash, so match the page by its own
+     dirListing.css link instead of by URL. */
+  :root:has(link[href="chrome://global/skin/dirListing/dirListing.css"]) {
+    & {
+      --color-canvas-default: #313131;
+      --color-canvas-subtle: #3b3b3c;
+      --color-border-default: #3c3a39;
+      --color-border-muted: #272628;
+      --color-fg-default: #bcbcba;
+      --color-fg-muted: #999797;
+      --color-accent-fg: #c0a882;
+      color-scheme: dark;
+      background: var(--color-canvas-default);
+    }
+
+    body {
+      max-width: 80ch;
+      margin: 0 auto;
+      padding: 32px 16px;
+      background: var(--color-canvas-default);
+      color: var(--color-fg-default);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      padding-bottom: 0.3em;
+      border-bottom: 1px solid var(--color-border-muted);
+      font-size: 1.5em;
+      font-weight: 600;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    a {
+      color: var(--color-accent-fg);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    p {
+      margin: 0 0 16px;
+    }
+
+    #UI_showHidden {
+      float: inline-end;
+      margin-top: -40px;
+      color: var(--color-fg-muted);
+      font-size: 14px;
+    }
+
+    body > table {
+      clear: both;
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    body > table > * > tr > th,
+    body > table > * > tr > td {
+      padding: 6px 13px;
+      border: 1px solid var(--color-border-default);
+    }
+
+    th {
+      font-weight: 600;
+      text-align: start;
+      background: var(--color-canvas-subtle);
+    }
+
+    th a {
+      color: var(--color-fg-default);
+    }
+
+    body > table > tbody > tr:nth-child(2n) {
+      background: var(--color-canvas-subtle);
+    }
+
+    body > table > tbody > tr:hover {
+      outline: 1px solid var(--color-accent-fg);
+    }
+
+    /* Name takes the rest; size and date only what they need */
+    body > table > tbody > tr > td:not(:first-child) {
+      width: 0;
+      white-space: nowrap;
+      color: var(--color-fg-muted);
+      font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+      font-size: 14px;
+    }
+
+    /* The name cell wraps its link in a nested table */
+    td table,
+    td table td {
+      border: 0;
+      padding: 0;
+      border-collapse: collapse;
+    }
+
+    td a {
+      white-space: pre;
+    }
+
+    td img {
+      vertical-align: middle;
+      margin-inline-end: 6px;
+    }
+
+    .dir::before {
+      content: "";
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      margin-inline-end: 6px;
+      vertical-align: middle;
+      background: url(chrome://global/skin/dirListing/folder.png) center/16px no-repeat;
+    }
+  }
+}
