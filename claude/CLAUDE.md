@@ -43,6 +43,7 @@ Whenever you encounter a ticket, PR or pipeline number, always print it with a s
 ## Todos
 
 - My todos live in Todoist. Use the `td` CLI to list and add them.
+- Agent work progress goes in project data/files, never Todoist.
 
 ## Tech Stack
 
