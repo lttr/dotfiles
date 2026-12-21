@@ -267,7 +267,11 @@ function checkCommand(
   // Operation patterns (`sed -i.*{path}`, `rm .*{path}`, ...) are scanned one
   // shell segment at a time so an operation in one segment is never paired
   // with a path that only appears in a later `&&`/`;`/`|` segment.
-  const segments = splitSegments(scanCommand);
+  // Allowlisted tokens (`hub/.env.example`) are dropped first, so a literal
+  // pattern like `.env` cannot match them as a substring.
+  const segments = splitSegments(scanCommand).map((s) =>
+    s.replace(/[^\s;|&"'`]+/g, (t) => (isAllowed(t) ? "" : t)),
+  );
   const scanSegments = (path: string, patterns: PatternTuple[], pathType: string) => {
     for (const segment of segments) {
       const result = checkPathPatterns(segment, path, patterns, pathType);
