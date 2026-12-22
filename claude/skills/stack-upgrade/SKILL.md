@@ -1,6 +1,6 @@
 ---
 name: stack-upgrade
-description: Upgrade a Nuxt project and bring it to the current best practices, in stages - runtime and pnpm, Vite+, Nuxt, other dependencies, config and conventions, lint and tests, AI tooling, then new possibilities from the release notes. Uses deterministic tools first (vp migrate, nuxt upgrade, codemods), agent repairs second. Idempotent - a re-run only acts on what is still off. Use when the user says "stack upgrade", "nuxt upgrade", "upgrade this project", "bring it to the template", "modernize this Nuxt app", or "assess the project".
+description: Upgrade a Nuxt project and bring it to the current best practices, in stages - runtime and pnpm, Vite+, Nuxt, other dependencies, config and conventions, lint and tests, CI/CD (including Nixpacks to Railpack), AI tooling, then new possibilities from the release notes. Uses deterministic tools first (vp migrate, nuxt upgrade, codemods), agent repairs second. Idempotent - a re-run only acts on what is still off. Use when the user says "stack upgrade", "nuxt upgrade", "upgrade this project", "bring it to the template", "modernize this Nuxt app", or "assess the project".
 argument-hint: "[assess] [--template <path-or-github-url>]"
 disable-model-invocation: true
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep, WebFetch, WebSearch
@@ -154,7 +154,7 @@ Treat it as `propose`, and in the final report suggest adding it to
 Print a table grouped by stage: rule, status, mode, one-line evidence. In
 assess mode, stop here.
 
-## 2–8. Stages
+## 2–9. Stages
 
 The stages are the sections of `rules.md`, in this order. Each one runs the
 things later stages run under.
@@ -167,7 +167,8 @@ things later stages run under.
 | 5     | Other dependencies             | `vp outdated`, `vp update --latest <pkg> …`      |
 | 6     | Nuxt config and conventions    | `vpx nuxt prepare`, typecheck as the to-do list  |
 | 7     | Lint, tests, gates             | `vp check --fix`, `vp config`                    |
-| 8     | AI tooling                     | copy from the template, then adapt               |
+| 8     | CI/CD                          | `railpack plan`, `railpack build`                |
+| 9     | AI tooling                     | copy from the template, then adapt               |
 
 Per stage, loop:
 
@@ -231,7 +232,7 @@ app.
 7. On a red gate, drop the offending bump and re-verify; a dropped package
    goes in the report.
 
-Keep every release note you read in stages 3–5: §9 reads them again.
+Keep every release note you read in stages 3–5: §10 reads them again.
 
 ### Stage 7: adopting the lint rules
 
@@ -265,7 +266,14 @@ stop on that rule, leave its hits as local exceptions if there are few, and
 otherwise ask the user before turning it off. Unvalidated boundaries the
 exceptions mark go in the report as a proposal.
 
-## 9. New possibilities
+### Stage 8: CI/CD
+
+Upgrade what builds and ships the project, keep the platform and the shape
+of the pipeline. The gate doesn't cover this, so what you couldn't build
+locally goes under **Not verified**. Edit the repo only: a setting to switch
+on the hosting platform is a **manual step** in the report.
+
+## 10. New possibilities
 
 Read the release notes from stages 3–5 again, with one question: **what does
 the new version let this project do better?** Look for:
@@ -278,7 +286,7 @@ the new version let this project do better?** Look for:
 Check only what the project actually uses. Every find is `propose`, with the
 source link and the files it would touch.
 
-## 10. Report and the user's decision
+## 11. Report and the user's decision
 
 Print:
 
@@ -290,6 +298,7 @@ Print:
 5. **New rule candidates** for `rules.md`.
 6. **Not verified**: what the gate can't see (runtime behaviour against live
    services, visuals, deploy).
+7. **Manual steps**: settings to change outside the repo, and when.
 
 Then ask which proposals to do, as `**?**` questions. For each answer:
 

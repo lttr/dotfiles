@@ -9,7 +9,7 @@ the template clone (`$REF`), and the why from its `docs/decisions.md`. Port
 the setting, not the template's comments or formatting. `latest` means
 resolve it live (`vp view <pkg> version`).
 
-Stages 2, 3 and 8 and the hooks are workspace-level (`$ROOT`); stages 4–6,
+Stages 2, 3, 8 and 9 and the hooks are workspace-level (`$ROOT`); stages 4–6,
 ESLint and tests are app-level (`$APP`). See SKILL.md.
 
 Rules in a table are simple: the check is "the project has it as in the
@@ -21,7 +21,7 @@ template", the apply is "port it".
 
 - check: `.node-version` exists and its major equals `$REF/.node-version`;
   `rg -n "node[:@-]?[0-9]{2}|NODE_VERSION|node-version" --hidden -g '!node_modules' -g '!*.lock*'`
-  over Dockerfiles, `nixpacks.toml`, CI configs and `engines` agrees.
+  over Dockerfiles, `nixpacks.toml`, `railpack.json`, CI configs and `engines` agrees.
 - apply: set the major. Keep the project's precision: a bare major stays a
   bare major, an exact version gets the latest patch.
 - mode: auto.
@@ -64,7 +64,7 @@ project to that version).
   `vp --version`; the `vite` catalog alias points at the
   `@voidzero-dev/vite-plus-core` version `vp toolchain` shows.
 - apply: `vp migrate --no-interactive --no-agent --no-editor --no-hooks`
-  (agent tooling and hooks come from the template in stages 7–8). It bumps
+  (hooks and agent tooling come from the template in stages 7 and 9). It bumps
   `vite-plus` and the `vite` alias and replaces standalone vitest, prettier
   and friends where it can. Keep the config and import changes it makes.
 - mode: auto when Vite+ is already there; try when adopting it.
@@ -284,7 +284,28 @@ block in `vite.config.ts`); `pre-push` runs only what pre-commit doesn't
 - mode: propose. Script names stay the project's. applies when: single
   package. A workspace keeps its tasks (they cache across packages).
 
-## Stage 8: AI tooling
+## Stage 8: CI/CD
+
+**ci.upgrade**: CI actions, images and tools on their latest stable major,
+and the pipeline calls commands that still exist after stages 2–7.
+
+- hazard: images that hold data (databases) are propose only.
+- mode: try. applies when: the repo has CI or deploy config.
+
+**ci.railpack**: Railpack instead of Nixpacks.
+
+- check: no `nixpacks` in the repo (config, `NIXPACKS_*`, `railway.json`,
+  docs). It can also be only a platform setting; ask when the deploy target
+  suggests it.
+- apply: read the current docs (`https://railpack.com/config/file`,
+  `https://railpack.com/languages/node`). Delete `nixpacks.toml` and start
+  with no config; add `railpack.json` only for what detection gets wrong.
+- verify: `railpack plan .`, then `railpack build .` and request a page.
+- manual step: switch the build pack and rename `NIXPACKS_*` variables on
+  the platform, together with the merge.
+- mode: try.
+
+## Stage 9: AI tooling
 
 | Rule          | What                                                                                   | Mode |
 | ------------- | -------------------------------------------------------------------------------------- | ---- |
