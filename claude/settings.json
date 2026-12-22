@@ -176,7 +176,14 @@
     "typescript-lsp@claude-plugins-official": true,
     "maintenance@lttr-claude-marketplace": true,
     "cc-plugin-you-should-know@builtin": false,
-    "html-plan@claude-community": true
+    "html-plan@claude-community": true,
+    "cc-plugin-buddy@builtin": false,
+    "cc-plugin-example-prompts@builtin": false,
+    "cc-plugin-tips@builtin": false,
+    "cc-plugin-verbs@builtin": false,
+    "cc-plugin-promos@builtin": false,
+    "claude-platform@builtin": false,
+    "cc-plugin-telemetry@builtin": false
   },
   "extraKnownMarketplaces": {
     "lttr-claude-marketplace": {
