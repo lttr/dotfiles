@@ -26,7 +26,7 @@ Scripts: TypeScript on Node.js 26+. Inside a Node/vp project, follow its setup. 
 
 ## AI Provenance Note
 
-PR descriptions end with `_Generated with <model> in <harness>._` (e.g. `_Generated with Claude Opus 5.5 in Claude Code._`), taken from your system prompt.
+PR descriptions end with `_Generated with <model> in <harness>._` (e.g. `_Generated with Claude Opus 5.6 in Claude Code._`), taken from your system prompt.
 
 ## Text Others Read
 

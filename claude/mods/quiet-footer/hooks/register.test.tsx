@@ -17,11 +17,11 @@ const usage = (tokens?: number) => ({
 });
 
 const session = (on: any) => {
-  on("session.model", () => ({ value: "claude-opus-5-5" }));
+  on("session.model", () => ({ value: "claude-opus-5-6" }));
   on("settings.read", () => ({
     value: {
       effortLevel: "low",
-      modelSettings: { "claude-opus-5-5": { effortLevel: "medium" } },
+      modelSettings: { "claude-opus-5-6": { effortLevel: "medium" } },
       outputStyle: "Concise",
     },
   }));
@@ -33,10 +33,10 @@ test("the footer shows the context size and model line in place of the mode and 
 
   for (const surface of ["terminal", "desktop"] as const) {
     for (const [given, shown] of [
-      ["(shift+tab to cycle) · esc to interrupt", "132k · opus-5.5|medium|concise"],
+      ["(shift+tab to cycle) · esc to interrupt", "132k · opus-5.6|medium|concise"],
       [
         "(shift+tab to cycle) · ? for shortcuts",
-        "132k · opus-5.5|medium|concise · ? for shortcuts",
+        "132k · opus-5.6|medium|concise · ? for shortcuts",
       ],
     ] as const) {
       const ui = await $.ui.mount({ ...hint(given), surface });
@@ -54,6 +54,6 @@ test("before the first response only the model line shows", async ($, on) => {
     ...hint("(shift+tab to cycle) · esc to interrupt"),
     surface: "terminal",
   });
-  expect((await ui.find({ type: "Text", text: /opus/ }))?.text).toBe("opus-5.5|medium|concise");
+  expect((await ui.find({ type: "Text", text: /opus/ }))?.text).toBe("opus-5.6|medium|concise");
   await ui.unmount();
 });

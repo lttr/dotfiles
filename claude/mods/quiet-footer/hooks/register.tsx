@@ -18,7 +18,7 @@ function contextColor(tokens: number): string | undefined {
   return undefined;
 }
 
-// "claude-opus-5-5" -> "opus-5.5"; "Opus 5.5 (1M context)" -> "opus-5.5"
+// "claude-opus-5-6" -> "opus-5.6"; "Opus 5.6 (1M context)" -> "opus-5.6"
 function shortModel(model: string): string {
   const [, family, major, minor] = model.match(/^claude-([a-z]+)-(\d+)-(\d+)/) ?? [];
   if (family) return `${family}-${major}.${minor}`;
@@ -28,7 +28,7 @@ function shortModel(model: string): string {
     .replace(/\s+/g, "-");
 }
 
-// "opus-5.5|medium|concise"
+// "opus-5.6|medium|concise"
 async function modelLine($: EngineInterface): Promise<string> {
   const [model, globalEffort, modelSettings, style] = await Promise.all([
     $.session.model(),
@@ -36,7 +36,7 @@ async function modelLine($: EngineInterface): Promise<string> {
     $.settings.read({ key: "modelSettings" }),
     $.settings.read({ key: "outputStyle" }),
   ]);
-  // Per-model effort (modelSettings["claude-opus-5-5"].effortLevel) wins over the global one
+  // Per-model effort (modelSettings["claude-opus-5-6"].effortLevel) wins over the global one
   const perModel = (modelSettings as Record<string, { effortLevel?: unknown }> | undefined)?.[
     model.replace(/\[.*\]$/, "")
   ]?.effortLevel;
