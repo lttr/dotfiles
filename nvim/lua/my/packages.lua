@@ -174,17 +174,6 @@ require("lazy").setup({
 
   -- AI
   "supermaven-inc/supermaven-nvim",
-  -- {
-  --   "yetone/avante.nvim",
-  --   dependencies = {
-  --     "nvim-treesitter/nvim-treesitter",
-  --     "stevearc/dressing.nvim",
-  --     "nvim-lua/plenary.nvim",
-  --     "MunifTanjim/nui.nvim",
-  --     "nvim-tree/nvim-web-devicons",
-  --   },
-  --   build = "make",
-  -- },
 
   -- executing and terminal
   "akinsho/toggleterm.nvim",
