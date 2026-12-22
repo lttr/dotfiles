@@ -679,7 +679,7 @@ node-up() {
     if [[ -f package.json ]]; then
         vp env pin lts --force || return
         vp env install || return
-        echo "Remember to check 'vp pm pkg get engines.node', nixpacks.toml, Dockerfiles, etc."
+        echo "Remember to check 'vp pm pkg get engines.node', railpack.json, Dockerfiles, etc."
     else
         vp env default lts || return
         local version
