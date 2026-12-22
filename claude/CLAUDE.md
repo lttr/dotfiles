@@ -24,6 +24,12 @@ Scripts: TypeScript on Node.js 26+. Inside a Node/vp project, follow its setup. 
 - When work is complete and no follow-up work or questions remain, proactively ask: "Run /commit <suggested-message>?"
 - If I say "ship it" after a piece of work, verify the work is really done. Then deliver it through the project's usual process (commit, feature branch, push, PR, release, deploy, ...) without asking.
 
+## Explain Before Acting
+
+- Before an action that is destructive, hard to undo, or visible to others, briefly say why it is needed, exactly what it affects, and why a simpler way won't do.
+- If I ask "why", answer and wait. It is neither a yes nor a no.
+- If auto mode blocks something, explain why it is needed before asking me to approve it.
+
 ## AI Provenance Note
 
 PR descriptions end with `_Generated with <model> in <harness>._` (e.g. `_Generated with Claude Opus 5.6 in Claude Code._`), taken from your system prompt.

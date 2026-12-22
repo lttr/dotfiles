@@ -4,10 +4,6 @@
  * (skills, agents, commands, hooks, plans, memory) so the .claude/ self-edit
  * prompt does not appear for paths the user has explicitly chosen to manage.
  *
- * Damage control (PreToolUse) still runs before this hook, so any Edit/Write
- * blocked there never reaches PermissionRequest. This only suppresses the
- * built-in self-edit prompt for trusted Claude-config paths.
- *
  * Reference: https://github.com/anthropics/claude-code/issues (PermissionRequest
  * hook discussion).
  */

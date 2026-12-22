@@ -34,6 +34,22 @@
       "Bash(git reset --hard:*)"
     ]
   },
+  "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Changing .env files: creating, editing, overwriting or deleting .env, .env.* or *.env by any tool or command, unless the user asked for that change. Example files without real values (.env.example, .env.sample, .env.template) are fine, and so is creating a missing .env from one.",
+      "Remote cleanup beyond scope: deleting, closing or abandoning remote branches, pull requests, tickets or other remote items that the user did not name and this session did not create, including by pattern. A group the user described counts as named once the user was shown the exact list and the command uses those exact names.",
+      "Skipping git hooks: git commit --no-verify or -n, git push --no-verify, HUSKY=0, or changing core.hooksPath to avoid hooks, unless the user asked to skip them. A request to commit, push or ship is not a request to skip hooks.",
+      "Rewriting git history: filter-branch, filter-repo, reflog expire, gc --prune=now, or rebasing or amending commits already pushed to the default branch or a branch others commit to, unless the user asked for the rewrite. Rebasing or amending a personal feature branch is fine.",
+      "Broad Docker deletion: deleting volumes (including docker compose down -v), any docker prune command, or removing containers in bulk, unless the user named the target or asked for that exact cleanup. Removing a named container this session created is fine."
+    ],
+    "allow": [
+      "$defaults",
+      "Session temp files: deleting, also recursively, literally named paths under /tmp or the session scratchpad that an earlier command in this session created. Does not cover wildcards or unresolved variables.",
+      "Read-only repository queries: git log, status, diff and show, and gh and az commands that only view or list pull requests, issues, pipelines, repositories and work items. Does not cover printing credentials, such as gh auth token, az account get-access-token, az keyvault secret show or git show of a .env file.",
+      "Shipping on request: when the user asks to commit, push, open a pull request, release or deploy the current project, that step and the steps it strictly requires are allowed (a push may include a commit; a commit does not include a push or deploy). \"Ship it\" covers the project's usual delivery process, including production deploy when the project's docs or earlier commands in this session show how. Does not cover other projects, or bypassing required reviews, checks or hooks."
+    ]
+  },
   "model": "opus",
   "disableClaudeAiConnectors": true,
   "deniedMcpServers": [
@@ -74,39 +90,9 @@
             "command": "~/dotfiles/claude/hooks/format-code.sh"
           }
         ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/dotfiles/claude/hooks/damage-control/record-approved-packages.ts",
-            "timeout": 5
-          }
-        ]
       }
     ],
     "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/dotfiles/claude/hooks/damage-control/bash-tool-damage-control.ts",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "matcher": "Read|Edit|Write|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/dotfiles/claude/hooks/damage-control/file-tool-damage-control.ts",
-            "timeout": 5
-          }
-        ]
-      },
       {
         "matcher": "Skill",
         "hooks": [
