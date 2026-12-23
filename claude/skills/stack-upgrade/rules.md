@@ -305,6 +305,14 @@ and the pipeline calls commands that still exist after stages 2–7.
   the platform, together with the merge.
 - mode: try.
 
+**ci.image-boots**: the production image builds, applies its migrations and
+starts.
+
+- check: build the image, run it with its own start command, request a page.
+- hazard: `nuxt db migrate` can crash only in the image, until `buildDir` is
+  pinned.
+- mode: auto. applies when: the project deploys as an image.
+
 ## Stage 9: AI tooling
 
 | Rule          | What                                                                                   | Mode |
