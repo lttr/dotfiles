@@ -1,4 +1,9 @@
 #!/bin/bash
+#
+# Consider ~/code/nuxt-template first: the better base for new apps (Nuxt UI,
+# tests, SQLite + Drizzle, git hooks, Claude Code setup).
+# This script suits small public sites (SEO, Plausible, Puleo, no Nuxt UI).
+
 set -e
 
 # Check if project name is provided
