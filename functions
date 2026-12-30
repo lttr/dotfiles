@@ -738,9 +738,10 @@ claude-lean() {
 
 # Claude Code with artifacts and claude.ai connectors on. User settings beat --settings, so drop
 # the user source and pass a copy of claude/settings.json with both flags flipped.
+# CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC turns artifacts off, so the copy drops it.
 claude-artifact() {
     local s=${XDG_RUNTIME_DIR:-/tmp}/claude-artifact-settings.json
-    jq '.enableArtifact = true | .disableClaudeAiConnectors = false' ~/dotfiles/claude/settings.json >| $s || return
+    jq '.enableArtifact = true | .disableClaudeAiConnectors = false | del(.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC)' ~/dotfiles/claude/settings.json >| $s || return
     claude --setting-sources project,local --settings $s "$@"
 }
 
