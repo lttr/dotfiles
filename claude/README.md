@@ -12,7 +12,8 @@ add `--setting-sources ""` (drops the whole config).
 
 `claude-artifact` (aliases `cla`, `art`, in `functions`) keeps the config and turns artifacts and
 claude.ai connectors on: it drops the user source and passes a copy of `settings.json` with
-`enableArtifact: true` and `disableClaudeAiConnectors: false`.
+`enableArtifact: true` and `disableClaudeAiConnectors: false`, and without
+`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, which would keep artifacts off.
 
 ## Context savers
 
@@ -85,6 +86,24 @@ To enable one, remove it from `deny`, plus the extra steps listed below.
 | `showTurnDuration: false` | `true` |
 | `terminalProgressBarEnabled: false` | `true` |
 | `feedbackDrafts: "off"` | remove the key |
+
+## Telemetry and nonessential traffic
+
+Set in `env`. To turn one back on, remove the variable: for some of them `0` still counts as set.
+
+| Variable | Turns off |
+|---|---|
+| `DISABLE_TELEMETRY` | Usage metrics, feature flags |
+| `DISABLE_ERROR_REPORTING` | Error reports |
+| `DISABLE_FEEDBACK_COMMAND` | `/feedback`, `/bug`, `/share` |
+| `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY` | Session quality surveys |
+| `CLAUDE_CODE_DISABLE_FEATURE_FLAGS` | Feature flags |
+| `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` | All of the above, plus auto-updates, release notes, the PR status badge, the fast mode check and artifacts |
+
+- Claude Code no longer updates itself: run `claude update`.
+- Without feature flags some features are missing, such as `/restart`, `/skill-doctor`, `/import`,
+  ultrareview and the effort shortcuts. Full list:
+  https://code.claude.com/docs/en/env-vars#features-that-need-feature-flag-fetching
 
 ## Measure
 
